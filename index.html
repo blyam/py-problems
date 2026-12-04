@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мок-интервью, часть II — разбор решений python-adv</title>
+<style>
+:root{
+  --bg:#f6f5f1; --panel:#ffffff; --ink:#1d1d1b; --muted:#6b6a64; --line:#e3e1da;
+  --accent:#2f5d50; --accent-soft:#e4efe9; --warn:#9a4b16; --warn-soft:#fbeee2;
+  --code-bg:#f0eee8; --q:#2b4c7e; --q-soft:#e7edf7;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#16171a; --panel:#1e2024; --ink:#e8e6e1; --muted:#9a988f; --line:#2e3036;
+    --accent:#7fc4ad; --accent-soft:#20322c; --warn:#f0a36b; --warn-soft:#38261a;
+    --code-bg:#26282d; --q:#9db8e8; --q-soft:#1f2838; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.55 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+code,pre{font-family:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace;font-size:.88em}
+code{background:var(--code-bg);padding:.08em .35em;border-radius:4px}
+pre{background:var(--code-bg);padding:12px 14px;border-radius:8px;overflow:auto;line-height:1.45;margin:10px 0 0}
+pre code{background:none;padding:0}
+.layout{display:grid;grid-template-columns:270px 1fr;min-height:100vh}
+aside{position:sticky;top:0;height:100vh;overflow:auto;border-right:1px solid var(--line);padding:18px 14px;background:var(--panel)}
+aside h1{font-size:15px;margin:0 0 4px;letter-spacing:.01em}
+aside .sub{color:var(--muted);font-size:12.5px;margin-bottom:14px}
+#search{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;margin-bottom:10px}
+.toggle{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:6px 0 14px;cursor:pointer;user-select:none}
+nav .grp{margin:10px 0 4px;font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);display:flex;justify-content:space-between}
+nav a{display:block;padding:3px 8px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:13.5px}
+nav a:hover{background:var(--accent-soft)}
+nav a.hidden{display:none}
+main{padding:28px 36px 80px;max-width:1000px}
+.intro{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin-bottom:26px}
+.intro h2{margin:0 0 8px;font-size:20px}
+.intro ol{margin:8px 0 0 18px;padding:0}
+.topic{margin:34px 0 10px;padding-top:6px}
+.topic h2{font-size:22px;margin:0 0 6px}
+.theory{background:var(--accent-soft);border-radius:10px;padding:12px 16px;margin:8px 0 16px;font-size:14px}
+.theory ul{margin:4px 0 0 18px;padding:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin:14px 0;scroll-margin-top:14px}
+.card.hidden{display:none}
+.card h3{margin:0;font-size:18px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.card h3 .path{font-weight:400;font-size:12.5px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+.gist{margin:8px 0 4px;font-size:15px}
+.sec{margin-top:12px}
+.sec h4{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.sec ul{margin:0 0 0 18px;padding:0}
+.sec li{margin:2px 0}
+.sec.warn{background:var(--warn-soft);border-radius:8px;padding:8px 12px}
+.sec.warn h4{color:var(--warn)}
+details.qa{margin:6px 0;border:1px solid var(--line);border-radius:8px;background:var(--q-soft)}
+details.qa summary{cursor:pointer;padding:7px 12px;color:var(--q);font-weight:600;list-style:none}
+details.qa summary::-webkit-details-marker{display:none}
+details.qa summary::before{content:"?";display:inline-block;width:18px;height:18px;margin-right:8px;border-radius:50%;background:var(--q);color:var(--panel);text-align:center;font-size:12px;line-height:18px}
+details.qa .a{padding:0 12px 10px 38px}
+.codewrap summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:10px}
+.badge{font-size:11px;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+@media (max-width:860px){.layout{grid-template-columns:1fr}aside{position:static;height:auto}main{padding:18px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <h1>Часть II: разбор решений</h1>
+  <div class="sub">python-adv · 40 задач · 9 тем</div>
+  <input id="search" type="search" placeholder="Поиск: Condition, MRO, overload…">
+  <label class="toggle"><input type="checkbox" id="selftest"> Режим самопроверки (ответы свёрнуты)</label>
+  <nav id="nav"></nav>
+</aside>
+<main>
+  <section class="intro">
+    <h2>Как отвечать на разборе (до 5 баллов)</h2>
+    <p>Проверяющий спросит три вещи: <b>как устроено</b>, <b>почему выбран этот подход</b>, <b>какие компромиссы</b>. Держи ответ по схеме:</p>
+    <ol>
+      <li><b>Задача в одну фразу</b>: что на входе, что на выходе, главное ограничение.</li>
+      <li><b>Ключевая идея</b>: одна структура данных или один механизм (Condition, MRO, <code>__prepare__</code>, Literal…).</li>
+      <li><b>Почему так</b>: какую альтернативу отбросил и почему.</li>
+      <li><b>Компромисс или слабое место</b>: назови его сам, раньше, чем спросят. Это сильный сигнал, что код понимаешь.</li>
+      <li><b>Что улучшил бы</b>: одна конкретная правка.</li>
+    </ol>
+    <p style="margin-bottom:0">Блоки <span class="badge">⚠ слабые места</span> собраны из реального кода в папке. Там есть места, к которым могут прицепиться (общий lock, захардкоженный номер строки, однобуквенные имена). Лучше заранее иметь на них ответ.</p>
+  </section>
+  <div id="content"></div>
+</main>
+</div>
+
+<script>
+const TOPICS = [
+ ["async_intro","Async (asyncio, генераторы)",[
+  "Корутина — объект, который выполняется кусками; <code>await</code> отдаёт управление event loop.",
+  "Event loop однопоточный: конкурентность есть, параллелизма нет. Выигрыш только на ожидании I/O.",
+  "<code>async for</code> → <code>__aiter__</code>/<code>__anext__</code> + <code>StopAsyncIteration</code>; <code>async with</code> → <code>__aenter__</code>/<code>__aexit__</code>.",
+  "<code>gather</code> сохраняет порядок аргументов, а не порядок завершения.",
+  "Отмена = исключение <code>CancelledError</code> внутри задачи, поэтому <code>__aexit__</code>/<code>finally</code> отрабатывают."]],
+ ["threading","Threading",[
+  "GIL: в один момент байткод исполняет один поток. Потоки ускоряют I/O и <code>sleep</code> (они отпускают GIL), но не CPU-bound Python.",
+  "<code>Lock</code> — взаимоисключение; <code>RLock</code> — реентерабельный; <code>Condition</code> = lock + очередь ожидания (<code>wait</code> отпускает lock).",
+  "<code>wait()</code> всегда в цикле <code>while not predicate</code>: бывают ложные пробуждения, и другой поток может успеть первым.",
+  "Условия Коффмана для дедлока: взаимоисключение, удержание и ожидание, нет вытеснения, циклическое ожидание. Сломай любое — дедлока не будет."]],
+ ["multiprocessing","Multiprocessing / subprocess",[
+  "Процессы обходят GIL: у каждого свой интерпретатор. Цена — старт процесса и pickle аргументов/результатов.",
+  "Функция для пула должна быть на верхнем уровне модуля (picklable). Лямбды и локальные функции не подходят.",
+  "<code>pool.map</code> возвращает результаты в порядке входа.",
+  "<code>subprocess.run(timeout=…)</code> при таймауте убивает дочерний процесс и бросает <code>TimeoutExpired</code>."]],
+ ["descriptors","Дескрипторы",[
+  "Дескриптор — объект с <code>__get__</code> (+ <code>__set__</code>/<code>__delete__</code>), лежащий в атрибуте <b>класса</b>.",
+  "Data descriptor (есть <code>__set__</code> или <code>__delete__</code>) приоритетнее <code>instance.__dict__</code>; non-data — наоборот.",
+  "Порядок <code>obj.x</code>: data-дескриптор в типе → <code>obj.__dict__</code> → non-data дескриптор / атрибут класса → <code>__getattr__</code>.",
+  "<code>__set_name__(owner, name)</code> вызывается при создании класса, так дескриптор узнаёт своё имя.",
+  "<code>instance is None</code> в <code>__get__</code> — доступ через класс; принято возвращать <code>self</code>."]],
+ ["metaclasses","Метаклассы",[
+  "Порядок создания класса: выбор метакласса → <code>__prepare__</code> (namespace) → исполнение тела → <code>Meta.__new__</code> (внутри <code>type.__new__</code> вызываются <code>__set_name__</code> и <code>__init_subclass__</code>) → <code>Meta.__init__</code>.",
+  "Keyword-аргументы в заголовке класса (<code>class A(metaclass=M, sealed=False)</code>) уходят в <code>__new__</code>/<code>__init__</code> метакласса и в <code>__init_subclass__</code>.",
+  "Методы метакласса работают на самом классе: <code>__getitem__</code> → <code>Cls[...]</code>, <code>__iter__</code> → <code>for x in Cls</code>, <code>__call__</code> → <code>Cls(...)</code>.",
+  "Метакласс наследуется подклассами; декоратор класса — нет."]],
+ ["typing","Typing (mypy --strict)",[
+  "Ковариантность (<code>_co</code>): тип только «выходит» (возврат). Контравариантность (<code>_contra</code>): только «входит» (аргумент). Инвариантность: и туда и туда (мутабельные контейнеры).",
+  "<code>Callable[[A], R]</code> контравариантен по аргументам и ковариантен по результату.",
+  "LSP при override: аргументы можно расширять, но не сужать; возврат можно сужать, но не расширять.",
+  "Bound <code>[T: float]</code> = «T — подтип float»; constraints <code>[T: (int, float)]</code> = «T ровно int или ровно float».",
+  "PEP 695 (<code>class A[T]</code>) сам выводит вариантность; классический <code>TypeVar(covariant=True)</code> задаёт её явно, и флаг виден в рантайме.",
+  "Protocol — структурная («утиная») типизация; ABC — номинальная («гусиная»), зато с mixin-методами."]],
+ ["testing","Тестирование и логирование",[
+  "Фикстура с <code>yield</code>: код после <code>yield</code> — teardown, выполняется даже при падении теста.",
+  "<code>monkeypatch</code> подменяет атрибут и откатывает после теста. Патчить надо там, где имя <b>ищется</b> (<code>random.random</code> в модуле random, а не локальную копию).",
+  "Хуки pytest: <code>pytest_configure</code>, <code>pytest_runtest_call</code>…; плагины подключаются через <code>pytest_plugins</code> или entry point группы <code>pytest11</code>.",
+  "Логирование: logger → (filters) → handlers → (filters) → formatter. <code>%s</code>-аргументы форматируются лениво и сохраняются в <code>record.args</code>."]],
+ ["debug","Интроспекция и отладка",[
+  "<code>func.__code__</code> — code object: <code>co_varnames</code>, <code>co_argcount</code>, <code>co_flags</code>…",
+  "<code>dis.get_instructions</code> выдаёт инструкции; вложенные функции, лямбды и классы лежат code object'ами в константах.",
+  "pdb: <code>b file:line, cond</code> — условный брейкпоинт; <code>p</code> — печать; <code>!stmt</code> — выполнить Python-выражение; <code>c</code> — продолжить. После падения pdb уходит в post-mortem, а <code>c</code> там перезапускает программу."]],
+ ["packaging","Packaging",[
+  "Legacy: <code>setup.cfg</code> (декларативно) + пустой <code>setup.py</code>. Modern: <code>pyproject.toml</code> с <code>[project]</code> (PEP 621) и <code>[build-system]</code> (PEP 517/518).",
+  "Backend (setuptools, hatchling…) собирает wheel; frontend (pip, uv, build) его вызывает.",
+  "<code>[project.scripts]</code> → консольная команда в PATH; <code>[project.entry-points.&lt;group&gt;]</code> → точка расширения для других программ (pytest11).",
+  "Файлы данных внутри пакета читают через <code>importlib.resources</code>, а не через <code>__file__</code>: так работает и из zip/wheel."]],
+];
+
+const T = [
+// ================= ASYNC =================
+{t:"async_intro", n:"async_stream", f:"async_intro/async_stream/async_stream.py",
+ g:"Класс <code>AsyncStream[T]</code>: обёртка над источником, которую можно перебирать <code>async for</code> только внутри <code>async with</code>. Плюс ленивый <code>take(values, count)</code>.",
+ h:["Состояние — два флага: <code>active</code> (мы внутри блока) и <code>done</code> (источник уже выдал <code>StopAsyncIteration</code>).",
+    "<code>__aenter__</code>: если уже <code>active</code> → <code>RuntimeError</code> (вложенный вход); иначе <code>await source.open()</code>, и только после успеха <code>active=True, done=False</code>.",
+    "<code>__aexit__</code>: сначала <code>active=False</code>, потом <code>await source.close()</code>. Возвращает <code>None</code>, поэтому исключения из тела блока не глотаются.",
+    "<code>__aiter__</code> возвращает <code>self</code>; <code>__anext__</code> проверяет <code>active</code>, при <code>done</code> сразу <code>StopAsyncIteration</code>, иначе <code>await source.read()</code>. Ловит <code>StopAsyncIteration</code> источника, ставит <code>done</code> и пробрасывает дальше.",
+    "<code>take</code> — обычная функция, которая проверяет <code>count &lt; 0</code> сразу, а потом возвращает асинхронный генератор <code>_take</code>."],
+ w:["Флаг <code>active</code> снимается до <code>close()</code>: если закрытие упадёт, объект не останется «открытым», и чтение до нового входа будет запрещено (так требует условие).",
+    "<code>done</code> нужен, чтобы после конца потока не дёргать источник повторно, но и не закрывать его: закрытие только в <code>__aexit__</code>.",
+    "<code>take</code> разделён на две функции, потому что тело async-генератора не выполняется до первого <code>__anext__</code>. Иначе <code>ValueError</code> вылетел бы при переборе, а не при вызове.",
+    "В <code>_take</code> стоит <code>break</code> сразу после <code>count</code>-го элемента, поэтому лишний элемент не запрашивается. При <code>count == 0</code> — <code>return</code> до <code>async for</code>, значит даже <code>__aiter__</code> не вызывается."],
+ c:["Объект сам себе итератор: два параллельных <code>async for</code> по одному стриму делят одно состояние. Для этой задачи так проще.",
+    "Отдельный класс, а не <code>@asynccontextmanager</code>: нужен переиспользуемый объект с состоянием и запретом вложенного входа.",
+    "Если <code>open()</code> упал, <code>active</code> остаётся <code>False</code>, <code>__aexit__</code> не вызывается (Python не зовёт его, если упал <code>__aenter__</code>), и закрывать нечего."],
+ q:[["Что будет при отмене задачи внутри блока?","<code>CancelledError</code> — обычное исключение внутри корутины, поэтому <code>__aexit__</code> отработает и закроет источник ровно один раз. <code>__aexit__</code> возвращает None, и отмена пробросится дальше."],
+    ["Почему <code>take</code> не может быть одним <code>async def ... yield</code>?","Вызов async-генераторной функции только создаёт объект, код тела не исполняется. Проверка <code>count &lt; 0</code> внутри сработала бы лишь на первой итерации."],
+    ["Чем <code>StopAsyncIteration</code> отличается от <code>StopIteration</code>?","Это сигнал конца для асинхронного протокола. <code>StopIteration</code> внутри корутины превратился бы в <code>RuntimeError</code> (PEP 479)."]],
+ code:`async def __aexit__(self, exc_type, exc, tb) -> None:
+    self.active = False          # сначала снимаем флаг
+    await self.source.close()    # потом закрываем; ошибка пробросится
+
+def take(values, count):
+    if count < 0:
+        raise ValueError(...)    # сразу, а не при переборе
+    return _take(values, count)`},
+
+{t:"async_intro", n:"async_tests", f:"async_intro/async_tests/user_tests.py + pyproject.toml",
+ g:"Настроить pytest-asyncio и написать тесты для готового <code>AsyncJournal</code>, которые ловят баги в сломанных версиях.",
+ h:["<code>pyproject.toml</code>: группа зависимостей <code>[dependency-groups] test = [pytest, pytest-asyncio]</code>; <code>asyncio_mode = \"auto\"</code>, чтобы async-тесты и фикстуры работали без <code>@pytest.mark.asyncio</code>; loop scope = function.",
+    "Фикстура <code>journal</code>: <code>await AsyncJournal.open(tmp_path / ...)</code>, затем <code>yield</code> в <code>try/finally</code> с <code>await j.close()</code>.",
+    "Тесты покрывают: пустой журнал, порядок с повторами/пустыми строками/пробелами, повторное чтение не «съедает» данные, переоткрытие файла, закрытый журнал → <code>RuntimeError</code>, записи с <code>\\n</code>/<code>\\r</code> → <code>ValueError</code> и ничего не пишется, конкурентная запись через <code>gather</code>."],
+ w:["<code>tmp_path</code> даёт изолированный файл на каждый тест, поэтому тесты не влияют друг на друга.",
+    "В конкурентном тесте сравнение идёт через <code>Counter</code>, а не через список: порядок между корутинами не определён, а «ровно один раз» проверяется мультимножеством.",
+    "Loop scope function: <code>asyncio.Lock</code> внутри журнала привязан к loop'у, поэтому фикстура и тест должны жить в одном loop'е."],
+ c:["<code>try/finally</code> вокруг <code>yield</code> формально избыточен: pytest и так выполняет код после yield при падении теста. Но он не вредит и явно показывает намерение.",
+    "Дополнительно открытый журнал в <code>test_file_survives_reopen</code> закрывается в своём <code>finally</code>, иначе файл утечёт."],
+ q:[["Зачем <code>asyncio_mode = auto</code>?","Иначе каждую async-функцию надо помечать маркером, а async-фикстуру объявлять через <code>pytest_asyncio.fixture</code>. Без этого pytest просто не будет await-ить корутину."],
+    ["Как тест ловит «запись \\r проходит»?","Пробую все варианты (<code>a\\rb</code>, <code>\\r</code>, <code>a\\r\\nb</code>, <code>end\\r</code>…) с <code>pytest.raises(ValueError)</code>, потом проверяю, что журнал пуст. Сломанная версия либо не бросит, либо успеет записать."],
+    ["Почему не проверить порядок в gather?","Порядок захвата <code>asyncio.Lock</code> между задачами — деталь реализации. Тест, завязанный на неё, был бы хрупким и мог бы падать на правильном журнале."]]},
+
+{t:"async_intro", n:"mini_asyncio", f:"async_intro/mini_asyncio/mini_asyncio.py",
+ g:"Свой event loop на генераторах. Нужно добавить <code>AwaitTask</code>, <code>await_task(tid)</code> и <code>gather(*coros)</code> без постоянного опроса и с детекцией дедлока.",
+ h:["Задача — генератор; общается с планировщиком через <code>yield</code> «системных вызовов» (<code>Sleep</code>, <code>AwaitTask</code>).",
+    "Структуры: <code>ready</code> (deque из <code>(tid, gen, send_value)</code>), <code>sleeping</code>, <code>results: tid → результат</code>, <code>waiting: tid → [ждущие задачи]</code>.",
+    "<code>AwaitTask(tid)</code>: если результат уже в <code>results</code> → сразу кладём ждущего в <code>ready</code> с этим значением; иначе регистрируем в <code>waiting[tid]</code>.",
+    "<code>_finish_task</code> (на <code>StopIteration</code>): сохраняет <code>e.value</code> и будит всех из <code>waiting.pop(tid)</code>, передавая результат через <code>send</code>.",
+    "<code>gather</code>: сначала <code>create_task</code> для каждой <b>уникальной</b> корутины (dict по объекту генератора), потом по очереди <code>yield from await_task(...)</code>.",
+    "Дедлок: работа ещё есть (<code>waiting</code> не пуст), но нет ни готовых, ни спящих → <code>RuntimeError(\"deadlock…\")</code>. Неизвестный tid попадает сюда же."],
+ w:["Ожидание через подписку (callback-список в <code>waiting</code>), а не через опрос: ждущая задача вообще не стоит в <code>ready</code> и не ест циклы.",
+    "<code>results</code> хранится всегда, поэтому «поздний» <code>await_task</code> получает результат уже завершившейся задачи.",
+    "В <code>gather</code> все задачи создаются <b>до</b> первого ожидания, значит выполняются конкурентно. Последовательный <code>await_task</code> не делает время суммой: пока ждём первую, остальные уже бегут. Итог ≈ max, а не sum.",
+    "<code>ContextVar</code> для текущего планировщика — как <code>asyncio.get_running_loop()</code>: <code>create_task</code> вызывается без явной ссылки на loop."],
+ c:["<code>sleeping</code> — список с линейным проходом каждый тик; правильнее <code>heapq</code> по времени пробуждения.",
+    "<code>results</code> растёт бесконечно (памяти ровно столько, сколько задач). Цена за поддержку позднего await.",
+    "Исключения не передаются ждущим, отмены нет (по условию). В настоящем asyncio ошибка задачи пробрасывается в <code>await</code>.",
+    "Пустой <code>gather()</code> — цикл просто не выполнится, вернётся <code>[]</code>. Но функция всё равно генератор, потому что внутри есть <code>yield from</code>."],
+ q:[["Зачем <code>yield from</code>, а не просто вызов?","<code>yield from</code> делегирует подгенератору: его <code>yield</code> уходят прямо в планировщик, <code>send</code> приходит обратно в него, а <code>return</code> становится значением выражения. Это и есть прообраз <code>await</code>."],
+    ["Что будет, если один генератор передать в gather дважды?","Он зарегистрируется один раз (ключ dict — сам объект генератора), а его результат подставится в обе позиции. Второй <code>create_task</code> того же генератора вызвал бы <code>ValueError: generator already executing</code> или ушёл бы в исчерпанный генератор."],
+    ["Как планировщик понимает, что пора спать, а не крутиться?","Если <code>ready</code> пуст, но есть <code>sleeping</code>, он делает <code>time.sleep</code> до ближайшего пробуждения (<code>_idle_wait_or_deadlock</code>)."]],
+ code:`def _handle_syscall(self, tid, task, syscall):
+    if isinstance(syscall, AwaitTask):
+        if syscall.tid in self.results:
+            self.ready.append((tid, task, self.results[syscall.tid]))
+        else:
+            self.waiting.setdefault(syscall.tid, []).append((tid, task))
+
+def gather(*coros):
+    tids = {}
+    for coro in coros:
+        if coro not in tids:
+            tids[coro] = create_task(coro)   # все стартуют сразу
+    results = []
+    for coro in coros:
+        results.append((yield from await_task(tids[coro])))
+    return results`},
+
+{t:"async_intro", n:"sync_vs_async", f:"async_intro/sync_vs_async/sync_vs_async.py",
+ g:"Скачать тела ответов по списку URL двумя способами: aiohttp + <code>gather</code> и requests + <code>ThreadPoolExecutor</code>.",
+ h:["Async: один <code>ClientSession</code> на весь список (<code>async with</code>), <code>gather</code> корутин <code>async_fetch</code>; <code>async with session.get(url) as resp: return await resp.text()</code>.",
+    "Потоки: <code>ThreadPoolExecutor(max_workers=len(urls))</code>, <code>pool.map(fetch_one, urls)</code>; в <code>fetch_one</code> своя <code>requests.Session</code> в <code>with</code>.",
+    "Пустой список → <code>[]</code> сразу (<code>max_workers=0</code> бросил бы <code>ValueError</code>)."],
+ w:["Одна сессия в aiohttp = общий пул соединений (keep-alive, переиспользование TCP). Сессия на каждый запрос — антипаттерн из документации.",
+    "В потоках сессия у каждой джобы своя: <code>requests.Session</code> не гарантирует потокобезопасность.",
+    "И <code>gather</code>, и <code>pool.map</code> возвращают результаты в порядке входа, включая повторы URL.",
+    "<code>raise_for_status()</code> не вызывается: тело нужно и для 404/500."],
+ c:["<code>max_workers=len(urls)</code> — по потоку на URL. На 10 000 URL это 10 000 потоков; лучше ограничить (например, 32).",
+    "В async-версии нет явного лимита конкурентности, только дефолтный лимит коннектора aiohttp (100 соединений). Для вежливости к серверу можно добавить <code>asyncio.Semaphore</code>.",
+    "Сессия на каждую джобу в потоках не даёт переиспользовать соединения между URL. Компромисс ради безопасности."],
+ q:[["Почему потоки здесь вообще ускоряют, если есть GIL?","Сетевой I/O отпускает GIL: пока поток ждёт сокет, другие работают."],
+    ["Async или потоки — что лучше?","Async дешевле на тысячах соединений (нет стека и переключений ОС на поток), но требует async-библиотек до самого низа. Потоки работают с любым синхронным кодом."],
+    ["Зачем <code>list(...)</code> вокруг <code>gather</code>?","<code>gather</code> возвращает список, но mypy типизирует его как <code>list[Any]</code>/кортеж в зависимости от перегрузки. Явный <code>list</code> приводит к <code>list[str]</code> под <code>--strict</code>."]]},
+
+// ================= THREADING =================
+{t:"threading", n:"parallel_squares", f:"threading/parallel_squares/squares.py",
+ g:"Посчитать <code>[slow(i) for i in range(bound)]</code> последовательно и через <code>Thread</code> + <code>Queue</code>, сохранив порядок.",
+ h:["Простой вариант — list comprehension.",
+    "Многопоточный: поток на каждое <code>i</code>; воркер кладёт в очередь пару <code>(i, slow(i))</code>.",
+    "<code>join()</code> всех потоков → вычитываем очередь → сортируем по индексу → берём значения."],
+ w:["<code>very_slow_function</code> делает <code>time.sleep</code>, а он отпускает GIL. 12 потоков спят одновременно: ≈0.1 c вместо 1.2 c.",
+    "<code>Queue</code> потокобезопасна; пары с индексом нужны, потому что потоки завершаются в произвольном порядке.",
+    "Чтение <code>while not q.empty()</code> после <code>join</code> корректно: писатели уже завершились, гонки нет."],
+ c:["Поток на элемент — нормально для 12, плохо для 100 000. Правильнее пул из N воркеров, которые берут задачи из входной очереди.",
+    "Сортировка O(n log n) лишняя: можно заранее создать <code>[0]*bound</code> и писать по индексу.",
+    "Для CPU-bound функции ускорения не было бы из-за GIL."],
+ q:[["Почему <code>q.empty()</code> обычно считают ненадёжным?","В общем случае между <code>empty()</code> и <code>get()</code> другой поток может что-то положить или забрать. Здесь все производители уже за <code>join()</code>, поэтому безопасно."],
+    ["Как сделать без сортировки?","Предвыделить список результатов и писать <code>res[i] = value</code> из воркера. Запись в разные индексы списка атомарна под GIL. Но задача требует именно Queue."]]},
+
+{t:"threading", n:"philosophers", f:"threading/philosophers/philosophers.py",
+ g:"Обедающие философы: каждый должен поесть <code>meals</code> раз двумя вилками без дедлока.",
+ h:["Упорядочивание ресурсов: из двух вилок философ всегда берёт сначала ту, у которой меньше <code>idx</code>.",
+    "Цикл: <code>think()</code> → <code>a.acquire</code> → <code>b.acquire</code> → <code>eat()</code> → release в обратном порядке."],
+ w:["Дедлок требует циклического ожидания. При глобальном порядке захвата цикл невозможен: последний философ (вилки N-1 и 0) берёт сначала 0, а не N-1, и круг разрывается. Это решение Дейкстры / Havender.",
+    "Не нужны таймауты и арбитр — решение простое и детерминированное."],
+ c:["Нет <code>try/finally</code> вокруг <code>eat()</code>: если <code>eat</code> бросит, вилки останутся занятыми и соседи зависнут.",
+    "Альтернативы: официант/семафор на N-1 мест; <code>acquire(timeout)</code> с откатом (риск livelock, нужен случайный backoff); Chandy–Misra.",
+    "Голодание теоретически возможно (Lock не гарантирует FIFO), но на практике при коротком <code>eat</code> его нет."],
+ q:[["Какое условие Коффмана ломаем?","Циклическое ожидание (circular wait)."],
+    ["Почему отпускать в обратном порядке?","Для отсутствия дедлока порядок release не важен. Обратный порядок — конвенция (LIFO, как вложенные <code>with</code>), он уменьшает время, когда держишь «старший» ресурс зря."],
+    ["А если бы все брали левую, потом правую?","Все одновременно берут левую, ждут правую → классический дедлок."]],
+ code:`a, b = self.left, self.right
+if a.idx > b.idx:
+    a, b = b, a          # всегда сначала меньшая вилка
+for _ in range(self.meals):
+    self.think()
+    a.acquire(self.idx); b.acquire(self.idx)
+    self.eat()
+    b.release(self.idx); a.release(self.idx)`},
+
+{t:"threading", n:"rate_limiter", f:"threading/rate_limiter/rate_limiter.py",
+ g:"Потокобезопасный лимитер: не более <code>rate</code> успешных <code>acquire()</code> в любом <b>скользящем</b> окне длины <code>per</code>, с таймаутом.",
+ h:["Алгоритм sliding window log: <code>deque</code> времён успешных захватов (<code>perf_counter</code>).",
+    "<code>_c(now)</code> (purge) выкидывает из головы метки старше <code>per</code>.",
+    "<code>acquire</code> под <code>Condition</code>: в цикле purge → если <code>len &lt; rate</code>, кладём метку, <code>tot += 1</code>, <code>True</code>. Иначе считаем, сколько ждать: <code>min(остаток таймаута, время до истечения самой старой метки)</code>, и делаем <code>cv.wait(wt)</code>.",
+    "Таймаут истёк → <code>False</code>, слот не занят. <code>rate=0</code> → ждём только таймаут, без него — бесконечно.",
+    "<code>stats()</code> делает purge под тем же lock'ом; <code>__enter__</code> вызывает <code>acquire()</code>, <code>__exit__</code> ничего не делает."],
+ w:["Скользящий лог даёт точную гарантию «в любом окне», в отличие от fixed window, где на стыке окон можно пропустить 2×rate.",
+    "Слоты освобождаются <b>временем</b>, а не другим потоком, поэтому <code>notify</code> никто не вызывает. Ждущий сам просыпается по таймауту ровно тогда, когда старая метка истечёт.",
+    "<code>perf_counter</code> монотонный, поэтому перевод системных часов не ломает окно.",
+    "Защита <code>wt &lt;= 0 → 0.001</code> не даёт крутиться в busy loop с <code>wait(0)</code> на границе."],
+ c:["Память O(rate). Token bucket хранит O(1), но допускает другой профиль всплесков и не даёт строгой гарантии скользящего окна.",
+    "Все ждущие просыпаются одновременно, а слот получает один (thundering herd). При умеренной нагрузке это терпимо.",
+    "<code>__exit__</code> не возвращает слот: это лимит частоты, а не числа одновременных операций (для второго нужен семафор).",
+    "⚠ Имена <code>r, p, dq, tot, _c, n, s, wt</code> нечитаемы. Если спросят — честно скажи, что переименовал бы в <code>rate, per, timestamps, total, _purge</code>."],
+ q:[["Почему не <code>threading.Semaphore</code>?","Семафор ограничивает число одновременно удерживающих, а здесь нужно ограничить частоту во времени. Освобождение происходит само через <code>per</code> секунд."],
+    ["Почему <code>wait</code> в цикле?","После пробуждения слот мог забрать другой поток, плюс бывают ложные пробуждения. Предикат надо перепроверять."],
+    ["Что если таймаут истёк во время ожидания?","На следующей итерации <code>rem &lt;= 0</code> → <code>return False</code>, метка не добавлена."]],
+ code:`while True:
+    n = time.perf_counter()
+    self._c(n)                                  # purge старых меток
+    if self.r > 0 and len(self.dq) < self.r:
+        self.dq.append(n); self.tot += 1
+        return True
+    rem = (s + timeout - n) if timeout is not None else None
+    if rem is not None and rem <= 0:
+        return False
+    nw = self.dq[0] + self.p - n                # когда освободится слот
+    self.cv.wait(min(rem, nw) ...)`},
+
+{t:"threading", n:"rw_lock", f:"threading/rw_lock/rw_lock.py",
+ g:"Readers–writer lock с приоритетом писателей: читатели параллельно, писатель эксклюзивно, новые читатели ждут ожидающих писателей.",
+ h:["Один <code>Condition</code> и три поля: <code>_reader_count</code>, <code>_writer_active</code>, <code>_pending_writers</code>.",
+    "Читатель ждёт, пока <code>_writer_active or _pending_writers &gt; 0</code>, потом <code>_reader_count += 1</code>.",
+    "Писатель: <code>_pending_writers += 1</code>, ждёт, пока <code>_writer_active or _reader_count &gt; 0</code>, затем <code>pending -= 1</code>, <code>active = True</code>.",
+    "Release читателя: <code>-1</code>, и если стало 0 → <code>notify_all</code>. Release писателя: <code>active = False</code>, <code>notify_all</code>.",
+    "<code>reader()</code>/<code>writer()</code> — <code>@contextmanager</code> с <code>try/finally</code>."],
+ w:["Writer-preference реализован тем, что читатель смотрит и на <code>_pending_writers</code>: как только писатель встал в очередь, новые читатели не заходят, и активные «вытекают».",
+    "<code>notify_all</code>, а не <code>notify</code>: в одной очереди ждут и читатели, и писатели. <code>notify()</code> мог бы разбудить «не того», и все остальные зависли бы.",
+    "<code>try/finally</code> в контекст-менеджере освобождает доступ и при исключении."],
+ c:["Читатели могут голодать при непрерывном потоке писателей — обратная сторона writer-preference.",
+    "Не реентерабелен: читатель, который повторно берёт <code>reader()</code>, пока ждёт писатель, получит дедлок (сам себя блокирует через <code>pending</code>).",
+    "<code>notify_all</code> будит всех (thundering herd). Можно сделать два Condition на одном lock'е: для читателей и для писателей."],
+ q:[["Почему условие ожидания писателя не включает <code>_pending_writers</code>?","Он сам в нём учтён. Писатели между собой исключаются через <code>_writer_active</code>."],
+    ["Где здесь гарантия «writer_active ⇒ reader_count == 0»?","Писатель становится active только когда <code>reader_count == 0</code>, и всё под одним lock'ом. Читатель не может войти, пока <code>active</code>."]]},
+
+{t:"threading", n:"thread_safe_lru", f:"threading/thread_safe_lru/thread_safe_lru.py",
+ g:"LRU-кеш фиксированной ёмкости с потокобезопасными операциями.",
+ h:["<code>OrderedDict</code> как список «по давности» + <code>threading.Lock</code> на всё.",
+    "<code>put</code>: если ключ есть — <code>move_to_end</code>; записать; при переполнении <code>popitem(last=False)</code> (самый старый).",
+    "<code>get</code>: при попадании <code>move_to_end</code> и вернуть, при промахе — <code>default</code>, порядок не трогаем.",
+    "<code>__len__</code>, <code>__contains__</code> тоже под lock'ом, порядок не меняют. <code>capacity</code> — property без setter'а."],
+ w:["<code>OrderedDict</code> даёт O(1) для <code>move_to_end</code> и <code>popitem</code>. Ручной вариант — dict + двусвязный список — то же самое, но больше кода.",
+    "Lock даже на <code>get</code>: чтение <b>мутирует</b> порядок, это не read-only операция.",
+    "Одна грубая блокировка проще всего доказуемо корректна: инвариант <code>len ≤ capacity</code> держится, потому что вставка и вытеснение атомарны вместе."],
+ c:["Грубый lock → под высокой конкуренцией все потоки сериализуются. Альтернатива — шардирование на N кешей по <code>hash(key) % N</code> (теряется глобальный LRU).",
+    "<code>functools.lru_cache</code> не подходит: это мемоизация функции, без явного <code>put</code>.",
+    "Тип <code>get</code> возвращает <code>V | None</code> из-за <code>default=None</code>; точнее было бы через overload."],
+ q:[["Зачем lock в <code>__contains__</code>, если он не меняет порядок?","Чтобы не читать dict в момент, когда другой поток его меняет. Под GIL это не упадёт, но семантически проверка должна быть согласована с остальными операциями."],
+    ["Почему <code>Lock</code>, а не <code>RLock</code>?","Внутри методов нет повторного захвата, а <code>RLock</code> медленнее."]]},
+
+// ================= MULTIPROCESSING =================
+{t:"multiprocessing", n:"git_stats", f:"multiprocessing/git_stats/git_stats.py",
+ g:"Статистика коммитов репозитория (топ авторов/файлов, активность по часам UTC, средние +/−) через <code>ProcessPoolExecutor</code>; результат не зависит от числа воркеров.",
+ h:["<code>git log --format=%H [-nN]</code> → список хешей. Ненулевой код (пустой репо) → пустой список.",
+    "Хеши раскладываются по воркерам round-robin: <code>hashes[i::workers]</code>.",
+    "Каждый воркер одним вызовом <code>git show --format=%H%x09%an%x09%at --numstat --no-renames h1 h2 …</code> получает метаданные и numstat для своей пачки.",
+    "Парсинг: строки из 3 полей через TAB. Если первое поле — известный хеш, это строка метаданных (автор, час = <code>ts // 3600 % 24</code>), иначе строка numstat (<code>-</code> для бинарных → 0).",
+    "Воркер возвращает <code>_PartialAggregate</code> из Counter'ов и сумм; главный процесс складывает их и сортирует топ по <code>(-count, name)</code>."],
+ w:["Один <code>git show</code> на пачку вместо одного на коммит — экономия на запуске сотен процессов git.",
+    "Агрегация коммутативна (сложение Counter'ов и сумм), поэтому результат одинаков при любом разбиении на воркеры.",
+    "Час из unix-времени автора по модулю суток — это и есть UTC, без datetime и таймзон.",
+    "<code>_process_chunk</code> на верхнем уровне модуля, а результат — frozen dataclass: всё picklable."],
+ c:["Длинный список хешей в аргументах может упереться в лимит командной строки (ARG_MAX, на Windows ~32K). Решение — пачки фиксированного размера или <code>--stdin</code>.",
+    "Основная работа в процессах git + разбор строк. Потоки тоже дали бы ускорение (subprocess отпускает GIL), процессы требует условие; они ещё и параллелят сам парсинг.",
+    "Merge-коммиты: <code>git show</code> по умолчанию не даёт для них numstat → учитываются как коммиты без изменений.",
+    "Различение строк «по хешу из known» надёжно: в numstat первое поле — число или <code>-</code>."],
+ q:[["Почему не <code>git log --numstat</code> одним вызовом в главном процессе?","Так было бы быстрее и без пула, но задача — на ProcessPool. Распараллеливаем разбор и вызовы git."],
+    ["Почему round-robin, а не непрерывные куски?","Старые и новые коммиты бывают разного размера; чередование лучше выравнивает нагрузку."],
+    ["Как обработан <code>top_n=0</code>?","Срез <code>[:0]</code> даёт пустой список."]]},
+
+{t:"multiprocessing", n:"mini_testsuite", f:"multiprocessing/mini_testsuite/mini_testsuite/plugin.py",
+ g:"pytest-плагин: запустить внешний Go-сервис отдельным процессом, дождаться готовности, дать HTTP-клиент, подменить внешний API локальной заглушкой (<code>MockServer</code>) и всё корректно убрать.",
+ h:["Конфигурационные фикстуры (<code>free_port</code>, <code>service_env</code>, <code>service_args</code>, <code>service_ping_url</code>, таймауты) имеют scope session и переопределяются в <code>conftest.py</code>.",
+    "<code>service_daemon</code>: открывает stdout/stderr-файлы в <code>tmp_path_factory</code> (через <code>with</code>), <code>Popen</code>, ждёт готовности (<code>wait_for_http_ready</code> с <code>process=</code> или маркер в stderr), <code>yield</code>, в <code>finally</code> → <code>_terminate</code>.",
+    "<code>_terminate</code>: <code>terminate()</code> (SIGTERM) → <code>wait(grace)</code> → при таймауте <code>kill()</code> (SIGKILL) → <code>wait()</code>, чтобы не оставить зомби.",
+    "<code>service_client</code> (function scope): <code>httpx.Client(base_url=…)</code> в <code>with</code>.",
+    "<code>MockServer</code>: <code>ThreadingHTTPServer</code> на порту 0 в daemon-потоке; обработчики в dict под <code>Lock</code>; путь нормализуется <code>\"/\" + lstrip(\"/\")</code>; нет обработчика → 404, исключение → 500.",
+    "<code>json_handler</code> оборачивает функцию: результат → <code>json.dumps</code> + <code>Content-Type</code>, а готовый <code>MockResponse</code> пропускается как есть.",
+    "<code>stop()</code>: <code>shutdown()</code> (выход из serve_forever) → <code>server_close()</code> (освобождает порт) → <code>join()</code>.",
+    "<code>_reset_mockserver</code> (autouse): берёт <code>mockserver</code> только если он уже в <code>request.fixturenames</code>, после теста <code>reset()</code>."],
+ w:["Ожидание готовности с <code>process=</code> падает сразу, если сервис умер, а не через 30 c таймаута.",
+    "Логи в файлах, а не в PIPE: PIPE без чтения забивает буфер (~64K), и сервис зависает на записи.",
+    "Обработчик ищется под lock'ом, но <b>вызывается вне lock'а</b>: медленный обработчик не блокирует регистрацию в основном потоке.",
+    "Threading-сервер нужен потому, что тест (основной поток) синхронно ждёт ответа сервиса, а сервис в это время ходит в заглушку. Ей нужен свой поток.",
+    "Autouse-фикстура не создаёт заглушку для тестов, которым она не нужна, — требование условия."],
+ c:["<code>service_env</code> зависит от <code>mockserver</code>, поэтому любой тест с сервисом поднимает и заглушку. Это сделано осознанно: <code>WEATHER_URL</code> должен быть известен при старте.",
+    "<code>find_free_port</code> имеет гонку: между закрытием сокета и стартом сервиса порт может занять кто-то другой. Это стандартный компромисс.",
+    "Session-scope сервис: состояние (счётчик) общее между тестами — быстрее, но тесты не изолированы."],
+ q:[["Почему SIGTERM, потом SIGKILL?","SIGTERM даёт сервису завершиться штатно (закрыть соединения, сбросить буферы). SIGKILL нельзя перехватить — это гарантия на случай, если сервис игнорирует TERM."],
+    ["Что будет, если сервис не поднялся?","<code>wait_for_*</code> бросит исключение внутри <code>try</code> → <code>finally</code> убьёт процесс → <code>with</code> закроет файлы → тест получит ERROR на setup."],
+    ["Зачем <code>request.getfixturevalue</code>, а не параметр фикстуры?","Параметр заставил бы создавать mockserver для каждого теста. Динамический запрос берёт его, только если тест сам его использует."]]},
+
+{t:"multiprocessing", n:"multi_git", f:"multiprocessing/multi_git/multi_git.py",
+ g:"Выполнить одну git-команду в нескольких репозиториях параллельно через <code>ProcessPoolExecutor</code>, с таймаутом на команду.",
+ h:["<code>_run_one(repo, command, timeout)</code> на верхнем уровне: <code>subprocess.run([\"git\", \"-C\", repo, *command], capture_output, text, check=False, timeout=…)</code>.",
+    "<code>TimeoutExpired</code> → <code>GitResult(repo, -1, \"\", \"timeout after …\", elapsed)</code>.",
+    "Время через <code>perf_counter</code> вокруг вызова.",
+    "<code>pool.map</code> с тремя параллельными списками аргументов → порядок результатов = порядок repos."],
+ w:["<code>check=False</code>: ошибка git (например, каталог не репозиторий, код 128) — это нормальный результат, а не исключение, и не мешает остальным.",
+    "<code>subprocess.run</code> с таймаутом сам убивает дочерний git и дожидается его, так что зомби не остаётся.",
+    "<code>git -C</code> вместо <code>cwd=</code> — одно и то же; <code>-C</code> нагляднее в логах команды."],
+ c:["Работа — ожидание внешнего процесса, поэтому <code>ThreadPoolExecutor</code> справился бы так же и дешевле. ProcessPool требует условие.",
+    "Пул процессов стартует дорого (особенно на Windows/macOS со spawn), на 2–3 репозиториях это может быть медленнее последовательного запуска."],
+ q:[["Почему функция не вложенная/лямбда?","Аргументы и функция передаются в процесс через pickle. Локальные функции и лямбды не пиклятся."],
+    ["Что если workers=None?","Executor возьмёт значение по умолчанию (число CPU)."]]},
+
+{t:"multiprocessing", n:"pi_estimate", f:"multiprocessing/pi_estimate/pi.py",
+ g:"Оценить π методом Монте-Карло последовательно, потоками и процессами; сравнить время при GIL.",
+ h:["<code>_hits_in_circle(n, seed)</code>: свой <code>random.Random(seed)</code>, точки в [-1,1]², считаем <code>x²+y² ≤ 1</code>.",
+    "<code>_split(n, workers)</code>: каждому по <code>n // w</code>, первым <code>n % w</code> воркерам +1. Валидирует <code>n, w &gt; 0</code>.",
+    "Потоки: <code>ThreadPoolExecutor.map(_hits_in_circle, parts, range(workers))</code>; процессы: <code>Pool.starmap</code> по <code>zip(parts, seeds)</code>.",
+    "π ≈ <code>4 * hits / n</code>."],
+ w:["Отдельный генератор с разным seed на воркер: у процессов глобальный <code>random</code> после fork имел бы одинаковое состояние, и точки дублировались бы. Кроме того, так результат воспроизводим.",
+    "Разбиение с остатком обрабатывает и <code>workers &gt; n</code> (часть получает 0 точек), и неделимое n — всего ровно n точек.",
+    "Ожидаемый результат замеров: потоки ≈ последовательно или хуже (CPU-bound Python + GIL + накладные), процессы ускоряются почти по числу ядер минус стоимость запуска."],
+ c:["Seed'ы 0..w-1 — простые, но для учебной задачи независимости потоков ГПСЧ хватает.",
+    "На free-threaded сборке 3.13t/3.14t потоки бы ускорились.",
+    "Для реальной скорости — numpy-векторизация, но условие требует чистый Python."],
+ q:[["Почему потоки не ускоряют?","Цикл на чистом Python держит GIL; потоки по очереди исполняют байткод, плюс тратят время на переключения."],
+    ["<code>map</code> vs <code>starmap</code>?","<code>Pool.map</code> передаёт один аргумент, <code>starmap</code> распаковывает кортеж в несколько. <code>Executor.map</code> умеет несколько итерируемых сразу."]]},
+
+// ================= DESCRIPTORS =================
+{t:"descriptors", n:"from_scratch", f:"descriptors/from_scratch/from_scratch.py",
+ g:"Свои <code>property</code> (с <code>getter/setter/deleter</code>), <code>classmethod</code> и <code>staticmethod</code> на дескрипторах.",
+ h:["<code>my_property</code>: хранит <code>fget/fset/fdel</code>; <code>__get__</code> (класс → self, нет геттера → AttributeError), <code>__set__</code>, <code>__delete__</code> — все определены, значит это data descriptor.",
+    "<code>getter/setter/deleter</code> возвращают <b>новый</b> объект <code>type(self)(...)</code> с заменённой функцией.",
+    "<code>my_classmethod.__get__</code> → <code>MethodType(func, owner)</code>; если <code>owner</code> не передан, берётся <code>type(instance)</code>.",
+    "<code>my_staticmethod.__get__</code> → просто <code>func</code>.",
+    "Типизация: <code>my_property[Owner, T]</code> + <code>@overload</code> на <code>__get__</code>: <code>instance: None → Self</code>, иначе <code>T</code>."],
+ w:["<code>__set__</code> есть даже без setter'а (бросает AttributeError): только так property становится data-дескриптором и не перекрывается записью в <code>instance.__dict__</code>. Это поведение встроенного property.",
+    "Новый объект в <code>.setter</code> нужен потому, что <code>@area.setter def area</code> перепривязывает имя <code>area</code>. Копия безопасна и при наследовании: не портит property родителя.",
+    "classmethod/staticmethod — non-data (только <code>__get__</code>), как оригиналы."],
+ c:["Не копируются <code>__doc__</code>, <code>__name__</code>, нет <code>__set_name__</code> и <code>__isabstractmethod__</code> (а у встроенных есть).",
+    "classmethod/staticmethod типизированы через <code>Callable[..., Any]</code>: проще, но mypy теряет сигнатуру. Точнее — через <code>ParamSpec</code>."],
+ q:[["Чем data descriptor отличается от non-data на практике?","<code>obj.x = 1</code> при data-дескрипторе идёт в его <code>__set__</code>, а при чтении он приоритетнее <code>obj.__dict__</code>. Non-data перекрывается записью в инстанс: так можно «закешировать» метод в объекте."],
+    ["Как работает <code>MethodType</code>?","Создаёт bound method: при вызове первым аргументом подставит переданный объект (здесь — класс)."]]},
+
+{t:"descriptors", n:"lazy_cached", f:"descriptors/lazy_cached/lazy_cached.py",
+ g:"Ленивый атрибут: вычисляется один раз (и при гонке потоков тоже один раз), кешируется в <code>__dict__</code>, запись запрещена, <code>del</code> сбрасывает кеш.",
+ h:["<code>__set_name__</code> запоминает имя атрибута.",
+    "<code>__get__</code>: класс → self; иначе под <code>RLock</code>: если имени нет в <code>vars(instance)</code>, вычислить и записать; вернуть из dict.",
+    "<code>__set__</code> → <code>AttributeError</code>. <code>__delete__</code> под lock'ом → <code>pop(name, None)</code>.",
+    "Проверка <code>name not in d</code>, а не по значению — поэтому кешируются и <code>None</code>, и пустые контейнеры."],
+ w:["<code>__set__</code> делает его data-дескриптором: только так можно запретить присваивание. Побочный эффект — <code>__get__</code> вызывается при <b>каждом</b> чтении (data-дескриптор приоритетнее <code>__dict__</code>), поэтому он сам смотрит в dict.",
+    "<code>RLock</code>, а не <code>Lock</code>: вычисление одного ленивого атрибута может читать другой ленивый атрибут в том же потоке, и обычный Lock повис бы.",
+    "Отличие от <code>functools.cached_property</code>: тот — non-data (после первого чтения работает быстрее), разрешает запись и не синхронизирует."],
+ c:["⚠ <code>lock = threading.RLock()</code> — атрибут <b>класса LazyCached</b>, то есть один lock на все дескрипторы всех классов и все экземпляры. Долгое вычисление одного атрибута блокирует все остальные. Лучше lock на (экземпляр, атрибут) или lock в дескрипторе плюс словарь по <code>id</code> экземпляра.",
+    "Lock берётся и на попадании в кеш. Быстрее — double-checked: сначала проверить dict без lock'а, а lock брать только при промахе.",
+    "<code>vars(instance)</code> не работает с <code>__slots__</code> без <code>__dict__</code>."],
+ q:[["Почему не сделать non-data, как cached_property?","Тогда <code>obj.attr = 5</code> просто записал бы в <code>__dict__</code>, и запрет присваивания был бы невозможен."],
+    ["Как именно достигается «ровно один раз» при гонке?","Проверка наличия и запись выполняются под одним lock'ом: второй поток войдёт после первого и увидит уже записанное значение."]]},
+
+{t:"descriptors", n:"temperature", f:"descriptors/temperature/temperature.py",
+ g:"<code>Kelvin(storage_attr)</code> хранит положительное значение в другом атрибуте; <code>Celsius(source_attr)</code> — read-only вид «минус 273». Должно работать с <code>__slots__</code>.",
+ h:["<code>Kelvin.__get__</code> → <code>getattr(instance, storage_attr)</code>; <code>__set__</code> проверяет <code>value &gt; 0</code> и делает <code>setattr</code>; <code>__delete__</code> → AttributeError.",
+    "<code>Celsius.__get__</code> ищет дескриптор на <b>классе</b>: <code>getattr(type(instance), source_attr, None)</code>, проверяет <code>isinstance(d, Kelvin)</code>, затем <code>d.__get__(instance) - 273</code>.",
+    "<code>__set__/__delete__</code> у Celsius → AttributeError."],
+ w:["Хранение через <code>getattr/setattr</code>, а не через <code>instance.__dict__</code>: так работает и со слотами (атрибут-слот — сам дескриптор на классе), и с обычными классами.",
+    "Незаданное значение даёт AttributeError само, от <code>getattr</code>.",
+    "Поиск на <code>type(instance)</code>: <code>getattr(instance, ...)</code> вернул бы уже число, а не дескриптор. Через класс <code>Kelvin.__get__(None, cls)</code> возвращает self."],
+ c:["Типизировано как <code>int</code>; float-температуры mypy не пропустит.",
+    "Если <code>source_attr</code> — дескриптор-наследник Kelvin, это тоже пройдёт (isinstance)."],
+ q:[["Зачем Celsius определяет <code>__set__</code>, если он только бросает?","Чтобы быть data-дескриптором: иначе <code>w.celsius = 5</code> молча записалось бы в <code>__dict__</code> и перекрыло бы вычисляемое значение."]]},
+
+{t:"descriptors", n:"typed_field", f:"descriptors/typed_field/typed_field.py",
+ g:"Дескриптор <code>Field[T]</code> с произвольным набором валидаторов (<code>TypeCheck</code>, <code>MinValue</code>, <code>MaxValue</code>, <code>Regex</code>); при ошибке — все сообщения разом, старое значение сохраняется.",
+ h:["Валидатор — callable, возвращает <code>None</code> или строку ошибки.",
+    "<code>__set_name__</code> → <code>name</code> и <code>attr = \"_field_&lt;name&gt;\"</code>.",
+    "<code>__set__</code>: прогоняем <b>все</b> валидаторы, собираем ошибки; если есть — <code>ValueError(\"field 'age': …; …\")</code>, иначе <code>setattr</code>.",
+    "<code>MinValue/MaxValue</code> сравнивают в <code>try/except TypeError</code>: несравнимое = не прошло. <code>Regex</code> требует <code>str</code> и <code>fullmatch</code>."],
+ w:["Валидаторы как объекты с <code>__call__</code>: открыто для расширения (любая функция подходит), есть состояние (порог) и понятное сообщение.",
+    "Запись только после всех проверок → атомарность: при ошибке значение не меняется.",
+    "<code>setattr</code> в <code>_field_x</code> работает и со <code>__slots__</code>, если этот слот объявлен."],
+ c:["<code>TypeCheck(int)</code> пропускает <code>True</code> (bool — подкласс int).",
+    "Сообщения разделены <code>; </code> в одной строке; машинно разбирать их неудобно. Можно хранить список в атрибуте исключения.",
+    "<code>Regex</code> компилирует шаблон при каждом вызове (re кеширует, но явный <code>re.compile</code> в <code>__init__</code> чище)."],
+ q:[["Почему валидаторы возвращают строку, а не бросают?","Нужно собрать <b>все</b> ошибки за один раз. С исключениями пришлось бы ловить каждое."]]},
+
+// ================= METACLASSES =================
+{t:"metaclasses", n:"abstract_field_meta", f:"metaclasses/abstract_field_meta/abstract_field_meta.py",
+ g:"Метакласс поверх <code>ABCMeta</code>: атрибуты, помеченные <code>abstract_field()</code>, обязаны быть переопределены, иначе <code>TypeError</code> ещё при объявлении класса.",
+ h:["<code>abstract_field()</code> возвращает общий объект-маркер <code>_ABSTRACT</code>.",
+    "<code>__new__</code> принимает keyword <code>abstract=False</code> (из заголовка <code>class X(..., abstract=True)</code>), создаёт класс через <code>super().__new__</code>.",
+    "Если не abstract: идём по <code>cls.__mro__</code>, для каждого имени берём <b>первое</b> определение (множество <code>seen</code>) через <code>vars(klass)</code>; если это маркер → в missing.",
+    "missing не пуст → <code>TypeError</code> со всеми именами."],
+ w:["<code>vars()</code>, а не <code>getattr</code>: читает сырой <code>__dict__</code> и не вызывает <code>__get__</code> (требование: property, переопределяющий поле, не должен исполняться при проверке).",
+    "Обход MRO с <code>seen</code> повторяет обычный поиск атрибута: учитывается ближайшее определение, а не любое.",
+    "Флаг <code>abstract</code> — аргумент конкретного class-statement'а, поэтому он не наследуется автоматически.",
+    "Наследование от <code>ABCMeta</code> сохраняет <code>@abstractmethod</code>: инстанцирование с нереализованными методами по-прежнему падает."],
+ c:["Проверка при определении класса, а не при создании экземпляра (как у ABC) — строже, ошибки видны раньше.",
+    "<code>abstract</code> съедается метаклассом и не уходит в <code>__init_subclass__</code>; если родитель ждёт свой kwarg — тоже пройдёт через <code>**kwargs</code>."],
+ q:[["Почему маркер — один общий объект, а не новый на каждый вызов?","Проверка идёт по идентичности <code>v is _ABSTRACT</code>, общий объект проще. Новый объект на поле дал бы возможность хранить метаданные (имя, тип)."],
+    ["Где выполняется проверка относительно <code>__init_subclass__</code>?","После <code>super().__new__</code>, то есть после <code>__set_name__</code>/<code>__init_subclass__</code>. Если они подставят значение поля, проверка это увидит."]]},
+
+{t:"metaclasses", n:"frozen_class", f:"metaclasses/frozen_class/frozen_class.py",
+ g:"<code>FrozenMeta</code>: после создания класса его атрибуты нельзя менять/удалять; наследование запрещено, если у родителя не указан <code>sealed=False</code>.",
+ h:["<code>__new__(…, sealed=True)</code>: если среди баз есть FrozenMeta-класс с <code>__sealed__ == True</code> → <code>TypeError</code>.",
+    "После <code>super().__new__</code> пишем <code>__sealed__</code> через <code>type.__setattr__</code> (в обход своего <code>__setattr__</code>).",
+    "<code>__setattr__/__delattr__</code> метакласса: если <code>\"__sealed__\" in cls.__dict__</code> → <code>AttributeError</code>."],
+ w:["Ключевая идея — «заморозка» включается наличием <code>__sealed__</code> в <b>собственном</b> <code>__dict__</code> класса, а ставится он последним. Пока идёт <code>type.__new__</code> (где вызываются <code>__set_name__</code> и <code>__init_subclass__</code>), атрибута нет, и настройка класса работает.",
+    "Проверка <code>cls.__dict__</code>, а не <code>getattr</code>: иначе подкласс «унаследовал» бы флаг родителя ещё до своего создания, и <code>__init_subclass__</code> не смог бы ничего записать.",
+    "Метакласс перехватывает присваивание <b>атрибутам класса</b>; атрибуты экземпляров идут через <code>object.__setattr__</code> и не затрагиваются."],
+ c:["Обходится через <code>type.__setattr__(Config, 'X', 1)</code>, а мутабельные значения (<code>list</code>) можно менять изнутри — заморожена привязка имён, а не объекты.",
+    "Пустые <code>TypeError()</code>/<code>AttributeError()</code> без сообщения — неудобно для отладки."],
+ q:[["Почему каждый подкласс снова sealed по умолчанию?","<code>sealed</code> — keyword конкретного class-statement'а со значением по умолчанию True, и каждый класс получает свой <code>__sealed__</code>."],
+    ["Почему <code>Sub.Y = 99</code> запрещён, хотя Base был <code>sealed=False</code>?","sealed управляет только наследованием; заморозка атрибутов действует для любого класса с этим метаклассом."]]},
+
+{t:"metaclasses", n:"mini_dataclass", f:"metaclasses/mini_dataclass/mini_dataclass.py",
+ g:"Метакласс, генерирующий keyword-only <code>__init__</code> и <code>__repr__</code> по аннотациям, с поддержкой mypy через <code>dataclass_transform</code>.",
+ h:["<code>@dataclass_transform(kw_only_default=True)</code> на метаклассе — mypy понимает, что классы с ним dataclass-подобны, и проверяет вызовы конструктора.",
+    "Базы, отличные от <code>object</code> → <code>TypeError</code>.",
+    "Поля: <code>get_annotations(cls, format=Format.FORWARDREF)</code> (3.14, <code>annotationlib</code>), в порядке объявления. Дефолты — те поля, что есть в <code>cls.__dict__</code>.",
+    "<code>init(self, /, **kwargs)</code>: <code>vals = defaults | kwargs</code>; если <code>set(vals) != set(fields)</code> (не хватает или лишнее) → TypeError; иначе <code>setattr</code> по полям.",
+    "<code>repr</code>: <code>Name(x=2, y=0)</code> через <code>!r</code>. Оба метода ставятся через <code>type.__setattr__</code>."],
+ w:["Keyword-only снимает проблему порядка «поле без дефолта после поля с дефолтом», которая есть у позиционного dataclass.",
+    "<code>FORWARDREF</code>: в 3.14 аннотации ленивые (PEP 649/749), и формат VALUE упал бы на ещё не определённых именах. Нам нужны только имена полей, не типы.",
+    "<code>self</code> позиционный-only (<code>/</code>), поэтому поле с именем <code>self</code> не конфликтует с аргументом."],
+ c:["Мутабельный дефолт (<code>x: list = []</code>) общий для всех экземпляров; dataclass это запрещает.",
+    "<code>ClassVar</code> не исключается из полей. Собственный <code>__init__</code> класса молча перезаписывается.",
+    "Сообщения TypeError пустые, сигнатура <code>__init__</code> не видна <code>inspect.signature</code> (только <code>**kwargs</code>)."],
+ q:[["Что делает <code>dataclass_transform</code> в рантайме?","Почти ничего (ставит атрибут <code>__dataclass_transform__</code>). Это подсказка тайпчекеру (PEP 681)."],
+    ["Почему <code>__eq__</code> не генерируется и <code>p == other</code> — False?","По условию; работает дефолтное сравнение по идентичности из <code>object</code>."]]},
+
+{t:"metaclasses", n:"mini_enum", f:"metaclasses/mini_enum/mini_enum.py",
+ g:"Свой Enum: UPPER_CASE-атрибуты становятся экземплярами класса с <code>name/value</code>, доступ <code>State[\"NEW\"]</code>, <code>State(1)</code>, итерация и <code>len</code>.",
+ h:["<code>__prepare__</code> возвращает <code>_Namespace</code> (подкласс dict), чей <code>__setitem__</code> бросает TypeError на повторное uppercase-имя.",
+    "<code>__new__</code>: запрет наследования от enum с членами; создаём класс; для каждого члена проверяем <code>type(v) in (int, str)</code>, дубли значений → ValueError; создаём экземпляр через <code>type.__call__(cls)</code>, ставим <code>name/value</code>, заменяем атрибут класса экземпляром, кладём в <code>__members__</code>.",
+    "На метаклассе: <code>__getitem__</code> (по имени), <code>__call__</code> (по значению), <code>__iter__</code>, <code>__len__</code>."],
+ w:["<code>__prepare__</code> нужен, потому что обычный dict при <code>A = 1; A = 2</code> молча перезапишет значение, и в <code>__new__</code> дубль уже не увидеть.",
+    "<code>type(v) in (int, str)</code>, а не <code>isinstance</code>: так отсекается <code>bool</code> (подкласс int).",
+    "<code>type.__call__(cls)</code> обходит переопределённый <code>EnumMeta.__call__</code>, который означает «найти по значению», и создаёт настоящий экземпляр.",
+    "Методы на метаклассе работают на классе: <code>State[...]</code>, <code>for x in State</code>, <code>len(State)</code>."],
+ c:["Поиск по значению и проверка дубля — линейные (<code>O(n)</code>, при построении <code>O(n²)</code>). Лучше держать dict <code>value → member</code>.",
+    "Члены мутабельны (<code>State.NEW.value = 5</code> пройдёт) — по условию не требуется.",
+    "<code>isupper()</code> для <code>\"A1\"</code> тоже True; имена из одних цифр/подчёркиваний не станут членами."],
+ q:[["Почему члены не равны своим значениям?","<code>__eq__</code> не переопределён — сравнение по идентичности. <code>State.NEW == 1</code> → False, что и нужно."],
+    ["Почему от пустого enum наследовать можно?","Проверка смотрит на непустой <code>__members__</code> у баз. Так можно сделать базовый класс с общими методами."]],
+ code:`class _Namespace(dict[str, object]):
+    def __setitem__(self, key, value):
+        if key in self and key.isupper():
+            raise TypeError(key)      # дубль имени в теле класса
+        super().__setitem__(key, value)
+
+class EnumMeta(type):
+    @classmethod
+    def __prepare__(cls, name, bases, /, **kw):
+        return _Namespace()`},
+
+{t:"metaclasses", n:"property_converter", f:"metaclasses/property_converter/converter.py",
+ g:"Метакласс создаёт property <code>X</code> из пар <code>get_X</code>/<code>set_X</code>, сохраняя исходные методы.",
+ h:["После создания класса — проход по <code>dir(cls)</code> (включает унаследованные имена).",
+    "Для <code>get_*</code>: <code>getter = getattr(cls, name)</code>, если callable — ищем <code>set_*</code> через <code>getattr(cls, …, None)</code>.",
+    "<code>setattr(cls, X, property(getter, setter if callable else None))</code>."],
+ w:["<code>getattr</code> по классу идёт по MRO и возвращает <b>первое</b> определение. Если ближайшее <code>get_X</code> — не функция (например, <code>get_X = 5</code>), свойство не создаётся, даже если ниже по MRO есть метод. Это требование условия.",
+    "Метакласс, а не декоратор: он наследуется, поэтому подклассы тоже автоматически конвертируются."],
+ c:["Существующий атрибут <code>X</code> молча перезаписывается.",
+    "<code>@staticmethod get_X</code> callable, но property вызовет его с self → ошибка в рантайме.",
+    "<code>getattr</code> на классе вызывает <code>__get__</code> дескрипторов (например, classmethod вернёт bound method)."],
+ q:[["Почему без set_X получается read-only?","<code>property(fget, None)</code> — при присваивании встроенный property бросает AttributeError."]]},
+
+// ================= TYPING =================
+{t:"typing", n:"annotate_untyped", f:"typing/annotate_untyped/helpers.py",
+ g:"Типизировать три helper'а так, чтобы проходил <code>mypy --strict</code>.",
+ h:["<code>sum_positive(items: Iterable[int]) -> int</code>.",
+    "<code>group_by[T, K: Hashable](items: Iterable[T], key: Callable[[T], K]) -> dict[K, list[T]]</code> — PEP 695 generics, K ограничен Hashable.",
+    "<code>retry[T](func: Callable[[], T], attempts=3, delay=0.0) -> T</code>: тип результата протаскивается из функции."],
+ w:["<code>Iterable</code> вместо <code>list</code>: принимаем максимально широкий тип (генераторы, множества, кортежи).",
+    "Generic связывает вход и выход: mypy знает, что <code>group_by(users, lambda u: u.age)</code> вернёт <code>dict[int, list[User]]</code>.",
+    "<code>K: Hashable</code> — ключ dict обязан быть хешируемым."],
+ c:["⚠ Внутренняя <code>_run</code> с <code>functools.wraps</code> в <code>retry</code> ничего не делает — лишний код; можно звать <code>func()</code> напрямую.",
+    "Ловится <code>Exception</code>, а не <code>BaseException</code>: <code>KeyboardInterrupt</code> не ретраится (так и надо). При <code>attempts &lt;= 0</code> бросается пустой <code>ValueError</code>."],
+ q:[["Почему не <code>Any</code>?","<code>--strict</code> запрещает неявный Any в сигнатурах, а явный Any выключает проверку на вызывающей стороне."]]},
+
+{t:"typing", n:"callable_dispatcher", f:"typing/callable_dispatcher/events.py",
+ g:"EventBus: <code>subscribe(event_type, handler)</code> должен быть типизирован так, чтобы mypy ловил «подписал handler на чужой тип»; <code>publish</code> вызывает обработчики типа и всех родителей.",
+ h:["<code>def subscribe[E: Event](self, event_type: type[E], handler: Callable[[E], None])</code> — E выводится из <code>event_type</code> и требуется от handler'а.",
+    "Хранилище: <code>defaultdict[type, list[Callable[[Event], None]]]</code>, handler кладётся через <code>cast</code>.",
+    "<code>publish</code>: <code>for cls in type(event).__mro__</code> → вызвать <code>self._handlers.get(cls, [])</code>."],
+ w:["Контравариантность Callable по аргументу: <code>Callable[[Event], None]</code> — подтип <code>Callable[[PlaybackStarted], None]</code>. Поэтому handler общего события подходит для подписки на узкое, а наоборот — ошибка mypy.",
+    "<code>cast</code> корректен по построению: handler из списка <code>cls</code> вызывается только с событием, у которого <code>cls</code> есть в MRO, то есть с экземпляром E.",
+    "<code>.get</code>, а не <code>[]</code> у defaultdict: обход MRO не создаёт пустых ключей для каждого класса."],
+ c:["Гетерогенную мапу «тип → обработчики этого типа» в системе типов Python точно не выразить, поэтому cast неизбежен.",
+    "Ошибка одного handler'а прерывает рассылку остальным (нет изоляции)."],
+ q:[["Почему handler(Event) можно подписать на PlaybackFailed?","Он умеет обрабатывать любое событие, значит и PlaybackFailed. Принимать более широкий аргумент безопасно — это и есть контравариантность."],
+    ["В каком порядке вызываются обработчики?","От самого узкого класса к <code>Event</code> (потом <code>object</code>, там обработчиков нет), внутри типа — в порядке подписки."]]},
+
+{t:"typing", n:"generic_pair", f:"typing/generic_pair/pair.py",
+ g:"<code>Pair[T]</code> из двух чисел одного типа: int или float, без смешивания; <code>+=</code> только с той же параметризацией.",
+ h:["<code>class Pair[T: (int, float)]</code> — constrained TypeVar (PEP 695).",
+    "<code>__init__(a: T, b: T)</code>, <code>sum/first/second -> T</code>, <code>__iadd__(other: Pair[T]) -> Pair[T]</code>."],
+ w:["Constraints, а не bound. С <code>T: float</code> (bound) вызов <code>Pair(1, 2.0)</code> вывел бы <code>T = float</code> (int совместим с float по numeric tower), и ошибки бы не было. С constraints T фиксируется ровно в int или ровно в float.",
+    "<code>other: Pair[T]</code> в <code>__iadd__</code> связывает параметр с self: <code>Pair[int] += Pair[float]</code> — ошибка."],
+ c:["<code>Pair[float](1, 2)</code> пройдёт: int неявно принимается как float (PEP 484 numeric promotion).",
+    "Рантайм ничего не проверяет: <code>Pair(\"a\", \"b\")</code> выполнится, это только статическая гарантия."],
+ q:[["Bound vs constraints одной фразой?","Bound: «любой подтип X». Constraints: «ровно один из перечисленных», и выбранный тип не расширяется до общего предка."]]},
+
+{t:"typing", n:"lsp_fix", f:"typing/lsp_fix/senders.py",
+ g:"Три подкласса <code>BaseSender</code> нарушали LSP (mypy strict красный). Нужно починить, не трогая <code>base.py</code>.",
+ h:["Все три <code>send</code> теперь имеют ровно контракт базы: <code>(self, notification: Notification) -> str</code>.",
+    "<code>EmailNotification</code> осталась подклассом-dataclass, но <code>EmailSender.send</code> принимает общий <code>Notification</code>.",
+    "<code>LogSender</code> при низком приоритете возвращает строку <code>\"skipped\"</code>, а не <code>None</code>. Порог передаётся в <code>__init__</code>, а не лишним аргументом <code>send</code>."],
+ w:["Правила override: параметры нельзя <b>сужать</b> (например, принимать только <code>EmailNotification</code>) — код, работающий с <code>BaseSender</code>, передаст обычный Notification и сломается.",
+    "Возврат нельзя <b>расширять</b> (<code>str | None</code> вместо <code>str</code>) — вызывающий ждёт str.",
+    "Дополнительные параметры допустимы только со значением по умолчанию; конфигурацию лучше выносить в конструктор."],
+ c:["EmailSender теперь не использует поле <code>email</code>. Если оно нужно — <code>isinstance(notification, EmailNotification)</code> внутри или отдельный интерфейс."],
+ q:[["Сформулируй LSP.","Объект подкласса должен подходить везде, где ожидается базовый, без изменения корректности программы. Предусловия не усиливать, постусловия не ослаблять."],
+    ["Какие нарушения типовые?","Сужение типа аргумента, расширение типа возврата (Optional), новый обязательный аргумент, другое исключение."]]},
+
+{t:"typing", n:"overload_parse", f:"typing/overload_parse/parse.py",
+ g:"<code>parse(text, fmt)</code> должен возвращать тип, который mypy выводит из литерала <code>fmt</code>: json → dict, csv → list[dict], ini → dict[str, dict].",
+ h:["Три <code>@overload</code> с <code>fmt: Literal[\"json\"]</code> / <code>[\"csv\"]</code> / <code>[\"ini\"]</code> и своим возвратом.",
+    "Реализация с широкой сигнатурой <code>fmt: str</code> и union в возврате, внутри <code>match</code>.",
+    "JSON → <code>json.loads</code>, CSV → <code>csv.DictReader</code>, INI → <code>ConfigParser</code> в dict секций. Неизвестный формат → ValueError."],
+ w:["Тип результата зависит от <b>значения</b> аргумента, а не от его типа: generic тут не поможет, нужны overload + Literal (PEP 586).",
+    "Вызывающий код получает <code>config[\"width\"]</code> без <code>assert isinstance</code>."],
+ c:["Если <code>fmt</code> — переменная типа <code>str</code>, ни одна перегрузка не подойдёт, и mypy выдаст ошибку. Можно добавить четвёртую перегрузку <code>fmt: str -> Union</code>.",
+    "mypy не проверяет, что реализация действительно соответствует каждой перегрузке по возврату."],
+ q:[["Видны ли overload'ы в рантайме?","Нет. Декоратор <code>@overload</code> только регистрирует сигнатуры (<code>typing.get_overloads</code>), вызывается всегда последняя реализация."]]},
+
+{t:"typing", n:"plugin_loader", f:"typing/plugin_loader/plugins.py",
+ g:"Протокол <code>Plugin</code> с <code>@runtime_checkable</code> и функция <code>discover(namespace)</code>, которая находит в модуле классы и экземпляры-плагины.",
+ h:["<code>Plugin(Protocol)</code>: <code>name() -> str</code>, <code>run() -> None</code>.",
+    "<code>discover</code>: по <code>vars(namespace).values()</code>. Для классов: пропустить сам <code>Plugin</code> и не-подклассы (<code>issubclass</code> со структурной проверкой), попытаться инстанцировать (<code>TypeError</code> → пропустить).",
+    "Объекты (готовые экземпляры или только что созданные) проверяются <code>isinstance(x, Plugin)</code>."],
+ w:["Структурная типизация: плагинам не нужно наследоваться от общего базового класса, достаточно иметь методы.",
+    "Отсев по <code>issubclass</code> до инстанцирования — не вызываем конструкторы случайных классов из модуля.",
+    "<code>try/except TypeError</code> пропускает классы, требующие аргументов конструктора."],
+ c:["<code>runtime_checkable</code> проверяет только <b>наличие</b> имён, не сигнатуры: <code>name = \"x\"</code> (строка вместо метода) пройдёт.",
+    "Инстанцирование может иметь побочные эффекты. Модуль может экспортировать импортированные классы — они тоже найдутся.",
+    "<code>issubclass</code> с протоколом, у которого есть атрибуты-данные, бросил бы TypeError. Здесь только методы, поэтому работает."],
+ q:[["Что делает <code>runtime_checkable</code>?","Разрешает <code>isinstance/issubclass</code> с протоколом, подменяя проверку на поиск атрибутов через hasattr."]]},
+
+{t:"typing", n:"protocol_gettable", f:"typing/protocol_gettable/gettable.py",
+ g:"Generic Protocol «есть <code>__getitem__(int)</code> и <code>__len__</code>» с явной ковариантностью и типизированный <code>get(container, index)</code>.",
+ h:["<code>T_co = TypeVar(\"T_co\", covariant=True)</code>; <code>class Gettable(Protocol[T_co])</code>.",
+    "<code>def __getitem__(self, index: int, /) -> T_co</code> и <code>def __len__(self) -> int</code>.",
+    "<code>def get[T](container: Gettable[T], index: int) -> T | None</code>: пустой контейнер → None."],
+ w:["T только в возврате → ковариантен: <code>Gettable[bool]</code> можно передать туда, где ждут <code>Gettable[int]</code>.",
+    "Классический TypeVar, потому что тест читает рантайм-флаг <code>__covariant__</code>, а PEP 695 его не ставит.",
+    "<code>/</code> делает index positional-only. Протоколы сравнивают и имена параметров, а у <code>list.__getitem__</code> параметр называется иначе — без <code>/</code> list мог бы не подойти.",
+    "<code>if container:</code> работает через <code>__len__</code> (bool падает на len, если нет <code>__bool__</code>)."],
+ c:["Для непустого контейнера с индексом за границей будет IndexError, а не None."],
+ q:[["Почему не invariant?","Протокол только отдаёт T, ничего не принимает. Инвариантность зря запретила бы передавать list[bool] как Gettable[int]."]]},
+
+{t:"typing", n:"simple_dict", f:"typing/simple_dict/simple_dict.py",
+ g:"Read-only <code>StringIntDict(Mapping[str, int])</code>: реализовать три метода, остальное получить от mixin'ов.",
+ h:["<code>__init__</code> копирует входной dict: <code>dict(data)</code>.",
+    "<code>__getitem__</code>, <code>__len__</code>, <code>__iter__</code> делегируют внутреннему dict.",
+    "<code>keys/items/values/get/__contains__/__eq__</code> приходят из <code>collections.abc.Mapping</code>."],
+ w:["Копия защищает от внешней мутации: иначе «read-only» объект менялся бы через исходный dict.",
+    "ABC даёт и проверку контракта (без абстрактных методов не инстанцировать), и готовое поведение. Protocol даёт только контракт."],
+ c:["<code>Mapping.__eq__</code> сравнивает с любым Mapping: <code>StringIntDict({'a':1}) == {'a':1}</code> → True.",
+    "Mixin-методы реализованы через базовые три и могут быть медленнее нативного dict (например, <code>__contains__</code> через try/<code>__getitem__</code>)."],
+ q:[["Гусиная vs утиная типизация?","Утиная (Protocol): важна форма объекта. Гусиная (ABC): явная регистрация/наследование от абстрактного класса, зато с проверкой и mixin'ами."]]},
+
+{t:"typing", n:"variance_hierarchy", f:"typing/variance_hierarchy/containers.py",
+ g:"Три контейнера: <code>Producer[T]</code> (ковариантный), <code>Consumer[T]</code> (контравариантный), <code>Box[T]</code> (инвариантный).",
+ h:["<code>Producer(Protocol[T_co])</code> с <code>get() -> T_co</code>.",
+    "<code>Consumer(Protocol[T_contra])</code> с <code>accept(item: T_contra) -> None</code>.",
+    "<code>class Box[T]</code> (PEP 695) с <code>get</code> и <code>set</code>."],
+ w:["Producer только отдаёт: Producer[Dog] годится как Producer[Animal].",
+    "Consumer только принимает: Consumer[Animal] годится как Consumer[Dog] (умеет больше).",
+    "Box и читает, и пишет: любая подмена небезопасна → инвариант. Тот же аргумент, почему <code>list</code> инвариантен, а <code>Sequence</code> ковариантен.",
+    "Для Producer/Consumer нужны явные флаги в рантайме — классический TypeVar."],
+ c:["PEP 695 для Box выведет инвариантность сам, флаги не нужны."],
+ q:[["Почему list[Dog] нельзя передать как list[Animal]?","Функция может положить в него Cat, и список собак сломается. Это пример мутабельного (инвариантного) контейнера."]]},
+
+// ================= TESTING =================
+{t:"testing", n:"banner_engine", f:"testing/banner_engine/user_tests.py + banner_engine.py",
+ g:"Дописать тесты эпсилон-жадного баннерного движка (каждый должен падать на версии с соответствующим багом), починить баги, branch coverage ≥ 95%.",
+ h:["Движок: с вероятностью ε — случайный баннер (exploration), иначе — с максимальным <code>CPC = cost × CTR</code> (exploitation). <code>CTR = clicks / shows</code>, при 0 показов — <code>default_ctr</code>.",
+    "Тесты рандома детерминированы через <code>monkeypatch.setattr(random, \"random\", …)</code> и <code>random.choice</code>.",
+    "Ожидаемые значения <b>вычисляются</b> из фикстуры (функция <code>cpc</code>, <code>max(..., key=cpc)</code>, <code>sum(cost)</code>), а не захардкожены — приватная фикстура может отличаться.",
+    "<code>@pytest.mark.parametrize</code> для CTR и для «какой случайный баннер выбран»; <code>capsys</code> для <code>print_stats</code>.",
+    "Дополнительные тесты на ветки: неизвестный баннер в storage, пустое хранилище, <code>shown_count</code>/<code>print_stats</code> — для покрытия."],
+ w:["Патч <code>random.random</code> работает, потому что движок вызывает <code>random.random()</code> через модуль. При <code>from random import random</code> пришлось бы патчить <code>banner_engine.random</code>.",
+    "<code>random.random() &lt; ε</code> со строгим неравенством: ε=0 никогда не даёт случайный показ, ε=1 даёт всегда (random ∈ [0, 1)).",
+    "<code>send_click</code> с неизвестным id ловит <code>NoBannerError</code> и ничего не делает: «страница может прислать мусор» (докстринг)."],
+ c:["При равенстве CPC выбирается первый по порядку (<code>&gt;</code>, а не <code>&gt;=</code>).",
+    "⚠ Перед интервью сверься по истории коммитов, <b>какие именно баги</b> ты правил в <code>banner_engine.py</code>. Их точно спросят, а в текущей папке оригинала нет."],
+ q:[["Зачем вычислять ожидаемое, а не сравнивать с числом?","Приватная фикстура другая; тест должен проверять свойство («выбран баннер с max CPC»), а не конкретный id."],
+    ["Как проверить, что тест ловит баг?","Мутационное тестирование: запустить тест на версии с внесённой ошибкой — он обязан упасть. Так и проверяет грейдер."],
+    ["Line coverage vs branch coverage?","Branch проверяет, что каждая ветка if прошла и в True, и в False. 100% строк ещё не значит, что выполнен else."]]},
+
+{t:"testing", n:"expect_log", f:"testing/expect_log/expect_log.py + pyproject.toml + payments.py",
+ g:"pytest-плагин с маркером <code>@pytest.mark.expect_log(level, substring, exc_info=False)</code> и упаковкой в wheel; плюс починка логирования в <code>payments.py</code>.",
+ h:["<code>pytest_configure</code> регистрирует маркер (<code>addinivalue_line</code>) — нет предупреждения о неизвестном маркере, работает <code>--strict-markers</code>.",
+    "Autouse-фикстура <code>log_records</code>: вешает handler-сборщик на root logger, ставит root level DEBUG, кладёт список записей в <code>request.node.stash[_RECORDS]</code>; в teardown снимает handler и восстанавливает уровень.",
+    "Хук <code>pytest_runtest_call</code> с <code>wrapper=True</code>: <code>yield</code> выполняет тело теста, затем для каждого <code>item.iter_markers(\"expect_log\")</code> ищем запись с нужным levelname, подстрокой в <code>getMessage()</code> и (если надо) <code>exc_info</code>.",
+    "Не нашли → <code>pytest.fail(..., pytrace=False)</code> со списком фактических записей.",
+    "pyproject: <code>[project.entry-points.pytest11] expect_log = \"expect_log\"</code> + <code>[tool.setuptools] py-modules = [\"expect_log\"]</code>.",
+    "payments.py: <code>getLogger(__name__)</code>, <code>%s</code>-аргументы вместо f-строк, <code>warning</code> для низкого баланса, <code>logger.exception</code> в <code>except</code>."],
+ w:["Root level DEBUG, потому что по умолчанию у root WARNING и INFO отсекается ещё до handler'а.",
+    "<code>StashKey</code> — типобезопасный способ передать данные от фикстуры к хуку без атрибутов на item, которые могут конфликтовать.",
+    "Проверка в фазе call, а не в teardown фикстуры: провал из teardown отчитался бы как ERROR, а тест — как passed.",
+    "<code>pytest.fail</code>, а не исключение в хуке: исключение из хука роняет весь прогон (INTERNALERROR).",
+    "Entry point <code>pytest11</code> — pytest сам загружает плагин после установки пакета, без <code>pytest_plugins</code>.",
+    "<code>logger.exception</code> = ERROR + <code>exc_info</code> (traceback). <code>%s</code> сохраняет шаблон в <code>record.msg</code> и аргументы в <code>record.args</code>: ленивое форматирование и группировка в агрегаторах."],
+ c:["Записи логгеров с <code>propagate=False</code> до root не дойдут и не будут собраны.",
+    "Можно было опереться на встроенный <code>caplog</code>, но маркер должен работать в тестах, которые его не запрашивают, а плагин — быть самодостаточным.",
+    "Если тело теста упало, <code>yield</code> пробросит исключение, и маркеры не проверяются — тест и так красный."],
+ q:[["Новый <code>wrapper=True</code> vs старый <code>hookwrapper=True</code>?","В новом <code>yield</code> возвращает результат (или бросает исключение), а функция возвращает результат дальше. В старом <code>yield</code> отдаёт объект outcome с <code>get_result()</code>."],
+    ["Почему <code>iter_markers</code>, а не <code>get_closest_marker</code>?","Маркеров может быть несколько (в том числе на классе/модуле), проверить нужно все."]]},
+
+{t:"testing", n:"json_logging", f:"testing/json_logging/json_logging.py",
+ g:"<code>JsonFormatter</code> (одна строка валидного JSON на запись + extra-поля без служебных) и <code>RedactingFilter</code> (маскирует секреты, запись не отбрасывает).",
+ h:["Formatter: dict с <code>time</code> (ISO в UTC из <code>record.created</code>), <code>level</code>, <code>logger</code>, <code>message = getMessage()</code>; при <code>exc_info</code> → <code>traceback = formatException(...)</code>.",
+    "Extra: всё из <code>record.__dict__</code>, чего нет в <code>STANDARD_ATTRS</code>, через <code>setdefault</code>, чтобы не затереть зарезервированные ключи.",
+    "<code>json.dumps(..., ensure_ascii=False, default=str)</code>.",
+    "Filter: <code>msg = record.getMessage()</code>, заменить каждый секрет на MASK, записать <code>record.msg = msg</code>, <code>record.args = None</code>, <code>return True</code>."],
+ w:["<code>json.dumps</code> экранирует кавычки и переводы строк, поэтому одна запись — гарантированно одна строка. <code>%</code>-сборка JSON порвалась бы на первой кавычке.",
+    "<code>default=str</code> — несериализуемый extra не роняет логирование.",
+    "Маскируем итоговое сообщение, потому что секрет может прийти в аргументе (<code>\"token=%s\", token</code>), а не в шаблоне.",
+    "<code>args = None</code>, иначе следующий <code>getMessage()</code> попробует подставить аргументы второй раз.",
+    "Пустые секреты отфильтрованы: <code>replace(\"\", MASK)</code> вставил бы маску между каждым символом."],
+ c:["Traceback и extra-поля не маскируются, секрет может утечь через них.",
+    "Фильтр на логгере не применяется к записям, пришедшим из дочерних логгеров по propagate; надёжнее вешать его на handler.",
+    "<code>stack_info</code> не выводится."],
+ q:[["Почему список служебных атрибутов берётся из пустого <code>LogRecord</code>?","Так он всегда соответствует текущей версии Python. Ручной список устареет (например, <code>taskName</code> появился в 3.12)."]]},
+
+// ================= DEBUG =================
+{t:"debug", n:"arg_binding", f:"debug/arg_binding/binding.py",
+ g:"Свой <code>bind_args(func, *args, **kwargs)</code> без <code>inspect</code>: разложить аргументы по параметрам через <code>__code__</code>, <code>__defaults__</code>, <code>__kwdefaults__</code>.",
+ h:["Раскладка <code>co_varnames</code>: <code>[позиционные (posonly + обычные)][kw-only][*args][**kwargs][локальные]</code>. Длины — <code>co_argcount</code>, <code>co_kwonlyargcount</code>; наличие <code>*args</code>/<code>**kwargs</code> — биты <code>CO_VARARGS (0x04)</code>, <code>CO_VARKEYWORDS (0x08)</code> в <code>co_flags</code>.",
+    "Позиционных больше, чем параметров, и нет *args → <code>ERR_TOO_MANY_POS_ARGS</code>.",
+    "<code>zip(pos, args)</code>; хвост args → в имя *args.",
+    "Каждый kwarg: если это обычный позиционный (не posonly: <code>pos[co_posonlyargcount:]</code>) или kw-only — присвоить; уже занят → <code>ERR_MULTIPLE_VALUES</code>. Иначе в **kwargs, а если его нет → <code>ERR_UNEXPECTED_KWARG</code>.",
+    "Дефолты выровнены по концу позиционных: <code>first = n_pos - len(defaults)</code>; незаполненный параметр левее first → <code>ERR_MISSING_ARG</code>.",
+    "Kw-only без значения: берём из <code>__kwdefaults__</code> или <code>ERR_MISSING_ARG</code>."],
+ w:["Порядок проверок повторяет CPython: сначала лишние позиционные, потом конфликты имён, потом недостающие.",
+    "Posonly по имени не биндится к параметру: при наличии **kwargs уходит туда (как в Python: <code>def f(a, /, **kw): f(1, a=2)</code> → <code>kw={'a': 2}</code>)."],
+ c:["Порядок ключей в результате отличается от <code>inspect</code> (*args вставлен раньше kw), но dict сравнивается без учёта порядка.",
+    "<code>cast</code> к FunctionType: для builtin'ов и callable-объектов (<code>__call__</code>) нет <code>__code__</code>, будет AttributeError."],
+ q:[["Почему дефолты выравниваются по концу?","Синтаксически после параметра с дефолтом не может идти позиционный без дефолта, поэтому <code>__defaults__</code> относится к последним <code>len(defaults)</code> позиционным."],
+    ["Где хранятся дефолты kw-only?","В <code>__kwdefaults__</code> (dict) отдельно от <code>__defaults__</code> (tuple)."]]},
+
+{t:"debug", n:"codeops", f:"debug/codeops/codeops.py",
+ g:"Посчитать, какие инструкции байткода и сколько раз встречаются в code object и <b>во всех вложенных</b>.",
+ h:["<code>for instr in dis.get_instructions(code)</code>: увеличиваем счётчик <code>instr.opname</code>.",
+    "Если <code>instr.argval</code> — <code>types.CodeType</code> (обычно у <code>LOAD_CONST</code>), рекурсивно считаем его и складываем."],
+ w:["Вложенные функции, лямбды, тела классов и генераторные выражения лежат константами-code object'ами. Их грузит инструкция, поэтому смотрим <code>argval</code>.",
+    "Имена инструкций не зашиты в код, считается всё, что пришло: байткод меняется между версиями (CALL_FUNCTION → CALL, RETURN_CONST в 3.13 → нет в 3.14)."],
+ c:["Альтернатива — обход <code>code.co_consts</code>; он найдёт и code object'ы, которые не грузятся инструкцией (на практике таких нет).",
+    "Можно короче через <code>collections.Counter</code>."],
+ q:[["Почему list comprehension не даёт отдельного code object?","С 3.12 они инлайнятся в родительскую функцию (PEP 709). Генераторные выражения — по-прежнему отдельные."]]},
+
+{t:"debug", n:"pdb_needle", f:"debug/pdb_needle/commands.pdb",
+ g:"Скрипт падает на первой из двух битых записей (<code>op = None</code>). Только командами pdb вывести id и user <b>обеих</b>, уложившись в лимит вывода.",
+ h:["Тест запускает <code>python -m pdb -c continue log_processor.py &lt; commands.pdb</code>. <code>-c continue</code> сразу запускает скрипт; он падает с TypeError, и pdb уходит в post-mortem.",
+    "<code>b extract_kind, entry[\"op\"] is None</code> — условный брейкпоинт: остановка только на битых записях.",
+    "<code>c</code> в post-mortem перезапускает программу (seed в env тот же → те же битые записи), второй <code>c</code> едет до брейкпоинта.",
+    "<code>p entry[\"id\"], entry[\"user\"]</code> → <code>!entry[\"op\"] = {\"kind\": \"read\"}</code> (чиним запись на лету) → <code>c</code> → то же для второй → <code>c</code> до конца."],
+ w:["Условный брейкпоинт печатает только 2 записи из 5000 — укладываемся в лимит 150 строк.",
+    "Починка <code>entry[\"op\"]</code> нужна, чтобы программа не упала на первой битой записи и дошла до второй.",
+    "<code>!</code> перед присваиванием: явное «выполнить Python», чтобы строку не разобрали как pdb-команду."],
+ c:["Скрипт завязан на поведение post-mortem (первый <code>c</code> — это рестарт). Без <code>-c continue</code> в запуске последовательность была бы другой.",
+    "Брейкпоинт по имени функции устойчив к изменению номеров строк."],
+ q:[["Почему два <code>c</code> подряд?","Первый — в post-mortem после падения: pdb перезапускает программу и останавливается на первой строке. Второй — продолжить до условного брейкпоинта."],
+    ["Можно ли без починки записи?","Можно, например <code>j</code>ump или <code>return</code> из функции, но присваивание проще и надёжнее."]],
+ code:`b extract_kind, entry["op"] is None
+c
+c
+p entry["id"], entry["user"]
+!entry["op"] = {"kind": "read"}
+c
+p entry["id"], entry["user"]
+!entry["op"] = {"kind": "read"}
+c`},
+
+{t:"debug", n:"pdb_quest", f:"debug/pdb_quest/commands.pdb",
+ g:"В Vault случайный токен; скрипт делает 3 неверные попытки. Только pdb-командами получить <code>ACCESS GRANTED</code> и вывести сам токен.",
+ h:["<code>b 60</code> — брейкпоинт на строке <code>for guess in (...)</code> в <code>main()</code>, когда токен уже сгенерирован и сохранён.",
+    "<code>c</code> → <code>p token</code> (локальная переменная <code>main</code>, печать = доказательство чтения).",
+    "<code>!vault._token = \"hunter2\"</code> — первая заготовленная попытка совпадёт → ACCESS GRANTED → <code>return</code> → код 0.",
+    "<code>c</code> до конца."],
+ w:["Подменяем то, с чем сравнивают, а не попытки: это одно присваивание, и <code>_attempts_left</code> не тратится зря.",
+    "Остановка до цикла — ни одной неудачной попытки, значит ACCESS DENIED не печатается."],
+ c:["⚠ <code>b 60</code> — захардкоженный номер строки, хрупко: любая правка puzzle.py его сдвинет. Надёжнее <code>b Vault.verify</code> и там <code>!self._token = guess</code>, или <code>b puzzle.py:60</code> с проверкой."],
+ q:[["Можно ли было вызвать функцию-генератор токена?","Нет, токен генерируется inline в <code>main</code> специально, чтобы его можно было достать только инспекцией фрейма."]],
+ code:`b 60
+c
+p token
+!vault._token = "hunter2"
+c`},
+
+// ================= PACKAGING =================
+{t:"packaging", n:"basic_module", f:"packaging/basic_module/ (setup.cfg, setup.py, simple_pass_manager/)",
+ g:"Разрезать монолит парольного менеджера на устанавливаемый пакет в legacy-стиле (<code>setup.cfg</code> + пустой <code>setup.py</code>) и проставить типы под mypy strict.",
+ h:["Структура: <code>simple_pass_manager/{manager.py, exceptions.py, utils/{encryption.py, generation.py}}</code> с <code>__init__.py</code> в каждом пакете.",
+    "<code>setup.cfg</code>: <code>[metadata]</code> (name, version…), <code>[options]</code> <code>packages = find:</code>, <code>install_requires = cryptography</code>, <code>python_requires</code>; <code>[options.packages.find] include = simple_pass_manager*</code>.",
+    "<code>setup.py</code>: <code>from setuptools import setup; setup()</code> — всё берётся из cfg.",
+    "Шифрование: ключ из пароля через PBKDF2-HMAC-SHA256 (100k итераций, случайная соль 16 байт); токен = <code>b64(salt ‖ iterations(4 байта) ‖ fernet_token)</code>."],
+ w:["<code>packages = find:</code> + include: подхватить пакет и подпакеты, не затянув тесты и монолит.",
+    "Пустой <code>setup.py</code> нужен старым pip и editable-install до PEP 660 (<code>pip install -e</code>), плюс <code>python setup.py …</code>.",
+    "Соль и число итераций хранятся в самом токене: можно расшифровать без внешних метаданных и поднять число итераций для новых записей."],
+ c:["<code>simple_pass_manager.egg-info</code> — артефакт сборки, коммитить его не надо (в .gitignore).",
+    "Безопасность: мастер-пароль хешируется голым SHA-256 без соли, и этот хеш служит «паролем» для PBKDF2. Быстрый хеш упрощает перебор. Это наследие монолита: условие требовало упаковать, а не переписывать.",
+    "Legacy-формат выбран по легенде (5 потребителей); правильная цель — <code>pyproject.toml</code> PEP 621."],
+ q:[["Чем setup.cfg лучше setup.py с кодом?","Он декларативный: метаданные читаются без исполнения произвольного кода, меньше сюрпризов при сборке."],
+    ["Что такое Fernet?","Симметричная схема из cryptography: AES-128-CBC + HMAC-SHA256 + timestamp, с аутентификацией шифротекста."]]},
+
+{t:"packaging", n:"video_padder", f:"packaging/video_padder/ (pyproject.toml, video_padder/)",
+ g:"Превратить монолит-скрипт для паддинга видео (ffmpeg) в устанавливаемый пакет: PEP 621, консольная команда <code>video-padder</code>, конфиг профилей вынесен из кода.",
+ h:["<code>pyproject.toml</code>: backend hatchling; <code>[project]</code> name/version/<code>requires-python</code>, <code>dependencies = [\"click\", \"imageio-ffmpeg\"]</code>; <code>[project.scripts] video-padder = \"video_padder.cli:main\"</code>.",
+    "Модули: <code>cli.py</code> (click-команда с <code>--path</code>, <code>--alt</code>, <code>--blur</code>), <code>config.py</code> (разрешения + <code>load_profiles</code>), <code>probe.py</code> (поиск .mp4 и определение разрешения), <code>convert.py</code> (сборка ffmpeg-фильтра).",
+    "Профили — <code>profiles.toml</code> внутри пакета, читается через <code>importlib.resources.files(\"video_padder\")</code> + <code>tomllib</code>; списки <code>source</code> приводятся к tuple.",
+    "ffmpeg приходит из pip-пакета <code>imageio-ffmpeg</code> (<code>get_ffmpeg_exe()</code>), в системе ставить ничего не нужно.",
+    "Фильтры: чёрные поля — <code>pad=iw+2x:ih+2y:x:y:color=black</code>; blur — <code>split</code> → копия <code>scale</code> до итогового размера + <code>boxblur</code> → <code>overlay</code> оригинала по центру."],
+ w:["<code>importlib.resources</code>, а не <code>__file__</code>: работает и при установке из zip/wheel.",
+    "Данные отдельно от кода: дизайнер правит TOML, не трогая логику.",
+    "Каждый модуль импортируется отдельно и тестируется с моками subprocess (pytest-mock), ffmpeg в тестах не нужен.",
+    "Entry point в <code>[project.scripts]</code>: pip создаёт исполняемый shim в PATH (в том числе .exe на Windows)."],
+ c:["TOML лежит внутри пакета — для нового формата всё равно нужна переустановка. Следующий шаг — опция <code>--profiles PATH</code> или пользовательский конфиг.",
+    "Разрешение определяется через <code>ffmpeg -i … -f null -</code> с парсингом stderr регуляркой: это полное декодирование, медленно. <code>ffprobe</code> читает только заголовки.",
+    "<code>check=False</code> в convert: ошибка ffmpeg глотается, а «saved» печатается всё равно.",
+    "Blur-фон растягивает копию без сохранения пропорций (как было в монолите)."],
+ q:[["Чем backend отличается от frontend?","Frontend (pip/uv/build) читает <code>[build-system]</code>, ставит backend и вызывает его PEP 517 хуки; backend (hatchling) собирает wheel/sdist."],
+    ["Попадёт ли profiles.toml в wheel?","Да: hatchling включает все файлы внутри указанного пакета, не только .py."]]},
+];
+
+// ---------- render ----------
+const esc = s => s.replace(/&(?!lt;|gt;|amp;)/g,"&amp;");
+const content = document.getElementById("content");
+const nav = document.getElementById("nav");
+const li = arr => "<ul>"+arr.map(x=>`<li>${x}</li>`).join("")+"</ul>";
+
+let html = "", navHtml = "";
+for (const [key, title, theory] of TOPICS) {
+  const tasks = T.filter(x => x.t === key);
+  html += `<section class="topic" id="topic-${key}"><h2>${title}</h2><div class="theory"><b>Что держать в голове</b>${li(theory)}</div>`;
+  navHtml += `<div class="grp"><span>${title.split(" (")[0]}</span><span>${tasks.length}</span></div>`;
+  for (const x of tasks) {
+    const id = `${key}-${x.n}`;
+    navHtml += `<a href="#${id}" data-id="${id}">${x.n}</a>`;
+    html += `<article class="card" id="${id}">
+      <h3>${x.n} <span class="path">${x.f}</span></h3>
+      <div class="gist">${x.g}</div>
+      <div class="sec"><h4>Как устроено</h4>${li(x.h)}</div>
+      <div class="sec"><h4>Почему так</h4>${li(x.w)}</div>
+      <div class="sec warn"><h4>⚠ Компромиссы и слабые места</h4>${li(x.c)}</div>
+      ${x.code ? `<details class="codewrap"><summary>Ключевой фрагмент кода</summary><pre><code></code></pre></details>` : ""}
+      <div class="sec"><h4>Вероятные вопросы</h4>
+        ${x.q.map(([q,a])=>`<details class="qa" open><summary>${q}</summary><div class="a">${a}</div></details>`).join("")}
+      </div>
+    </article>`;
+  }
+  html += `</section>`;
+}
+content.innerHTML = html;
+nav.innerHTML = navHtml;
+// code blocks via textContent (no escaping issues)
+for (const x of T) {
+  if (!x.code) continue;
+  const el = document.querySelector(`#${x.t}-${x.n} pre code`);
+  if (el) el.textContent = x.code;
+}
+
+// search
+const search = document.getElementById("search");
+search.addEventListener("input", () => {
+  const q = search.value.trim().toLowerCase();
+  document.querySelectorAll(".card").forEach(c => {
+    const hit = !q || c.textContent.toLowerCase().includes(q);
+    c.classList.toggle("hidden", !hit);
+    const a = nav.querySelector(`a[data-id="${c.id}"]`);
+    if (a) a.classList.toggle("hidden", !hit);
+  });
+  document.querySelectorAll(".topic").forEach(s => {
+    const any = s.querySelector(".card:not(.hidden)");
+    s.style.display = any ? "" : "none";
+  });
+});
+
+// self-test mode
+const st = document.getElementById("selftest");
+const applySt = () => document.querySelectorAll("details.qa").forEach(d => d.open = !st.checked);
+st.addEventListener("change", () => { applySt(); try{localStorage.setItem("selftest", st.checked?"1":"0")}catch(e){} });
+try{ if (localStorage.getItem("selftest")==="1"){ st.checked = true; applySt(); } }catch(e){}
+</script>
+</body>
+</html>
